@@ -924,7 +924,7 @@ export default function App() {
                         {item.period}
                       </p>
                       <div className="mt-1 flex flex-nowrap items-baseline gap-x-1.5 md:block">
-                        <p className="min-w-0 truncate text-[15px] font-semibold text-[var(--ink)] md:mt-0 md:whitespace-normal md:overflow-visible md:text-base xl:text-[17px]">
+                        <p className="min-w-0 truncate text-[clamp(16px,4.6vw,18px)] font-bold leading-snug text-[var(--ink)] md:mt-0 md:whitespace-normal md:overflow-visible md:text-base md:font-semibold xl:text-[17px]">
                           {item.company}
                         </p>
                         <span
@@ -933,7 +933,7 @@ export default function App() {
                         >
                           ·
                         </span>
-                        <p className="shrink-0 whitespace-nowrap text-xs font-medium text-[var(--ink-muted)] dark:text-zinc-400 md:mt-0.5 md:text-sm">
+                        <p className="shrink-0 whitespace-nowrap text-[clamp(11.5px,3.2vw,13px)] font-medium text-[var(--ink-muted)] dark:text-zinc-400 md:mt-0.5 md:text-sm">
                           {item.location}
                         </p>
                       </div>
