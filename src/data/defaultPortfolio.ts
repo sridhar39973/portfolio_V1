@@ -90,7 +90,7 @@ export const DEFAULT_PORTFOLIO: PortfolioData = {
     heroHeadline: 'Building reliable Node.js and AWS serverless systems for healthcare scheduling.',
     heroLead:
       'Backend developer with 2+ years of experience building Node.js and AWS serverless pipelines for healthcare scheduling, from EMR integrations to production support and client reporting. I also build responsive frontends with AI-assisted UI/UX.',
-    location: 'Coimbatore, India · Joined a New Company',
+    location: 'Coimbatore, India · Liminality India Private Limited',
     email: 'k.sridhar.dev@gmail.com',
     linkedinUrl: 'https://www.linkedin.com/in/sridhar-kumar-436284244/',
     githubUrl: 'https://github.com/sridhar39973',
