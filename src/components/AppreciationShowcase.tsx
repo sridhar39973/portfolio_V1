@@ -144,16 +144,16 @@ export const AppreciationShowcase: React.FC<AppreciationShowcaseProps> = ({ item
                       </span>
                       <span
                         aria-hidden="true"
-                        className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border bg-transparent ${
+                        className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-[1.5px] bg-transparent ${
                           isSelected
-                            ? 'border-[var(--accent-border)] text-[var(--accent-text)]'
-                            : 'border-[var(--line)] text-[var(--ink-muted)]'
+                            ? 'border-[var(--accent-border)] text-[var(--accent-text)] dark:border-[#60A5FA] dark:text-white'
+                            : 'border-[var(--line-strong)] text-[var(--ink)] dark:border-white/55 dark:text-white'
                         }`}
                       >
                         {isSelected ? (
-                          <ChevronUp className="h-4 w-4" />
+                          <ChevronUp className="h-4 w-4 stroke-[2.75]" />
                         ) : (
-                          <ChevronDown className="h-4 w-4" />
+                          <ChevronDown className="h-4 w-4 stroke-[2.75]" />
                         )}
                       </span>
                     </div>

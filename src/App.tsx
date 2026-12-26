@@ -187,7 +187,6 @@ export default function App() {
   const [resumeOpen, setResumeOpen] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [activePipelineIndex, setActivePipelineIndex] = useState(0);
-  const [pipelinePaused, setPipelinePaused] = useState(false);
   const [isContactPage, setIsContactPage] = useState<boolean>(
     () => typeof window !== 'undefined' && window.location.hash === '#contact'
   );
@@ -209,8 +208,6 @@ export default function App() {
   const filterTrackRef = useRef<HTMLDivElement>(null);
   const filterThumbRef = useRef<HTMLDivElement>(null);
   const upBtnRef = useRef<HTMLAnchorElement>(null);
-  const filtersPausedUntilRef = useRef<number>(0);
-  const filtersPosRef = useRef<number>(0);
   const [canScrollFiltersLeft, setCanScrollFiltersLeft] = useState(false);
   const [canScrollFiltersRight, setCanScrollFiltersRight] = useState(false);
 
@@ -242,85 +239,6 @@ export default function App() {
     syncFilterProgress();
     window.addEventListener('resize', syncFilterProgress, { passive: true });
     return () => window.removeEventListener('resize', syncFilterProgress);
-  }, [isContactPage]);
-
-  // Smooth continuous horizontal auto-scroll on phone (<768px) using a float accumulator
-  // so sub-pixel steps never get rounded back to 0 on integer-scrollLeft browsers.
-  useEffect(() => {
-    if (isContactPage) return;
-    const el = projectFiltersRef.current;
-    if (!el || typeof window === 'undefined') return;
-
-    let rafId = 0;
-    let lastTime = performance.now();
-    let holdUntil = performance.now() + 600;
-    let isPointerDown = false;
-    filtersPosRef.current = el.scrollLeft;
-    const speedPxPerSec = 40;
-
-    const pauseForUser = () => {
-      filtersPausedUntilRef.current = performance.now() + 2800;
-      filtersPosRef.current = el.scrollLeft;
-    };
-    const onPointerDown = () => {
-      isPointerDown = true;
-      pauseForUser();
-    };
-    const onPointerUp = () => {
-      isPointerDown = false;
-      filtersPosRef.current = el.scrollLeft;
-      filtersPausedUntilRef.current = performance.now() + 2200;
-    };
-
-    el.addEventListener('touchstart', onPointerDown, { passive: true });
-    el.addEventListener('touchmove', pauseForUser, { passive: true });
-    el.addEventListener('touchend', onPointerUp, { passive: true });
-    el.addEventListener('pointerdown', onPointerDown, { passive: true });
-    window.addEventListener('pointerup', onPointerUp, { passive: true });
-    el.addEventListener('wheel', pauseForUser, { passive: true });
-
-    const step = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
-      lastTime = now;
-
-      if (window.innerWidth < 768) {
-        const maxScroll = el.scrollWidth - el.clientWidth;
-        if (maxScroll > 4) {
-          if (!isPointerDown && now >= filtersPausedUntilRef.current && now >= holdUntil) {
-            if (filtersPosRef.current >= maxScroll - 0.5) {
-              // Loop strictly left-to-right: reset cleanly to start after holding at the end
-              filtersPosRef.current = 0;
-              el.scrollLeft = 0;
-              holdUntil = now + 1200;
-            } else {
-              const next = Math.min(maxScroll, filtersPosRef.current + speedPxPerSec * dt);
-              filtersPosRef.current = next;
-              el.scrollLeft = next;
-              if (next >= maxScroll) {
-                holdUntil = now + 1800;
-              }
-            }
-          } else if (isPointerDown || now < filtersPausedUntilRef.current) {
-            filtersPosRef.current = el.scrollLeft;
-          }
-          syncFilterProgress();
-        }
-      }
-
-      rafId = window.requestAnimationFrame(step);
-    };
-
-    rafId = window.requestAnimationFrame(step);
-
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      el.removeEventListener('touchstart', onPointerDown);
-      el.removeEventListener('touchmove', pauseForUser);
-      el.removeEventListener('touchend', onPointerUp);
-      el.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('pointerup', onPointerUp);
-      el.removeEventListener('wheel', pauseForUser);
-    };
   }, [isContactPage]);
 
   useEffect(() => {
@@ -524,14 +442,17 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
-    if (pipelinePaused) return;
+    if (isContactPage || typeof window === 'undefined') return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const total = portfolio.pipelineStages.length;
     if (total === 0) return;
+
     const timer = window.setInterval(() => {
+      if (window.innerWidth < 1024) return;
       setActivePipelineIndex((prev) => (prev + 1) % total);
     }, 2800);
     return () => window.clearInterval(timer);
-  }, [pipelinePaused, portfolio.pipelineStages.length]);
+  }, [isContactPage, portfolio.pipelineStages.length]);
 
   const filteredProjects = useMemo(() => {
     if (activeFilter === 'All') return portfolio.projects;
@@ -712,7 +633,7 @@ export default function App() {
               <h1 className="animate-hero-enter animate-hero-delay-1 font-display text-[clamp(1.7rem,5.5vw,2.95rem)] font-bold leading-[1.08] tracking-tight text-[var(--ink)] lg:text-[clamp(1.85rem,3vw,2.95rem)] lg:leading-[1.07]">
                 {portfolio.profile.heroHeadline}
               </h1>
-              <p className="animate-hero-enter animate-hero-delay-2 max-w-2xl line-clamp-3 text-base leading-relaxed text-[var(--ink-secondary)] md:line-clamp-none md:text-[15px] xl:text-[17px]">
+              <p className="animate-hero-enter animate-hero-delay-2 max-w-2xl text-base leading-relaxed text-[var(--ink-secondary)] md:text-[15px] xl:text-[17px]">
                 {portfolio.profile.heroLead}
               </p>
 
@@ -817,11 +738,7 @@ export default function App() {
 
             {/* Right Column: Subtle Animated Healthcare Data Pipeline Card (hidden on phone to avoid duplicating About flow) */}
             <div className="animate-hero-enter animate-hero-delay-2 order-4 hidden min-w-0 md:flex lg:order-none lg:col-span-5">
-              <div
-                onMouseEnter={() => setPipelinePaused(true)}
-                onMouseLeave={() => setPipelinePaused(false)}
-                className="flex w-full flex-col justify-between rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 xl:p-6"
-              >
+              <div className="flex w-full flex-col justify-between rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 xl:p-6">
                 <div className="border-b border-[var(--line)] pb-2.5 xl:pb-3.5">
                   <p className="text-[15px] font-semibold text-[var(--accent-text)] md:text-base xl:text-lg">
                     Production Architecture I Built
@@ -963,7 +880,7 @@ export default function App() {
             </div>
           </Reveal>
 
-          <Reveal delayMs={80}>
+          <Reveal delayMs={80} crisp repeat>
             <div id="architecture" className="scroll-mt-4">
               <ArchitectureBlueprint />
             </div>
@@ -1093,8 +1010,7 @@ export default function App() {
                     type="button"
                     aria-label="Scroll filters left"
                     onClick={() => {
-                      filtersPausedUntilRef.current = performance.now() + 2800;
-                      projectFiltersRef.current?.scrollBy({ left: -160, behavior: 'smooth' });
+                      projectFiltersRef.current?.scrollBy({ left: -180, behavior: 'smooth' });
                     }}
                     className="absolute inset-x-auto top-1.5 bottom-3.5 left-0 z-10 flex w-8 items-center justify-start bg-gradient-to-r from-[var(--surface)] via-[var(--surface)]/95 to-transparent pl-1 text-[var(--accent-text)] md:hidden"
                   >
@@ -1117,7 +1033,6 @@ export default function App() {
                         type="button"
                         aria-pressed={active}
                         onClick={(e) => {
-                          filtersPausedUntilRef.current = performance.now() + 3000;
                           setActiveFilter(filter);
                           if (window.innerWidth < 768) {
                             e.currentTarget.scrollIntoView({
@@ -1139,7 +1054,7 @@ export default function App() {
                   })}
                 </div>
 
-                {/* Sleek custom animated scroll progress bar (phone only; hides chunky OS arrows) */}
+                {/* Sleek horizontal scroll indicator track (phone only) */}
                 <div
                   ref={filterTrackRef}
                   aria-hidden="true"
@@ -1156,7 +1071,6 @@ export default function App() {
                     type="button"
                     aria-label="Scroll filters right"
                     onClick={() => {
-                      filtersPausedUntilRef.current = performance.now() + 2800;
                       projectFiltersRef.current?.scrollBy({ left: 180, behavior: 'smooth' });
                     }}
                     className="absolute inset-x-auto top-1.5 bottom-3.5 right-0 z-10 flex w-8 items-center justify-end bg-gradient-to-l from-[var(--surface)] via-[var(--surface)]/95 to-transparent pr-1 text-[var(--accent-text)] md:hidden"

@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Cpu, Database, Send, ShieldCheck } from 'lucide-react';
+import { ChevronDown, ChevronUp, Cpu, Database, Pause, Play, Send, ShieldCheck } from 'lucide-react';
 import { ARCHITECTURE_NODES } from '../data/defaultPortfolio';
 import { ArchitectureNode } from '../types/portfolio';
+
+const AUTO_ADVANCE_MS = 5000;
 
 const STAGE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   source: Database,
@@ -18,10 +20,20 @@ function prefersReducedMotion(): boolean {
 }
 
 export const ArchitectureBlueprint: React.FC = () => {
+  const containerRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const detailPanelRef = useRef<HTMLDivElement>(null);
   const pendingScrollIdRef = useRef<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(ARCHITECTURE_NODES[0].id);
+  const [isLaptop, setIsLaptop] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.innerWidth >= 1024
+  );
+  const [isInView, setIsInView] = useState(false);
+  const [isAutoPlay, setIsAutoPlay] = useState<boolean>(
+    () => !prefersReducedMotion()
+  );
+  const [cycleKey, setCycleKey] = useState(0);
+  const [manualResetCount, setManualResetCount] = useState(0);
 
   const selectedNode: ArchitectureNode =
     ARCHITECTURE_NODES.find((node) => node.id === selectedId) ?? ARCHITECTURE_NODES[0];
@@ -42,24 +54,10 @@ export const ArchitectureBlueprint: React.FC = () => {
       if (!cardEl) return;
       const headerEl = document.querySelector('header');
       const headerHeight = headerEl ? headerEl.getBoundingClientRect().height : 56;
-      const visibleTop = headerHeight + 8;
-      const visibleBottom = window.innerHeight - 12;
-      const availableHeight = visibleBottom - visibleTop;
       const rect = cardEl.getBoundingClientRect();
-
-      if (rect.top >= visibleTop && rect.bottom <= visibleBottom) {
-        return;
-      }
-
-      let targetTop: number;
-      if (rect.height <= availableHeight && rect.top >= visibleTop) {
-        targetTop = window.scrollY + (rect.bottom - visibleBottom);
-      } else {
-        targetTop = window.scrollY + rect.top - visibleTop;
-      }
-
-      window.scrollTo({ top: Math.max(0, targetTop), behavior });
-    }, 80);
+      const targetTop = Math.max(0, window.scrollY + rect.top - headerHeight - 8);
+      window.scrollTo({ top: targetTop, behavior });
+    }, 60);
   };
 
   useEffect(() => {
@@ -68,6 +66,45 @@ export const ArchitectureBlueprint: React.FC = () => {
     pendingScrollIdRef.current = null;
     scrollCardIntoView(id);
   }, [selectedId]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onResize = () => setIsLaptop(window.innerWidth >= 1024);
+    onResize();
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof window === 'undefined' || !('IntersectionObserver' in window)) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsInView(Boolean(entry?.isIntersecting)),
+      { threshold: 0.1 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!isLaptop || !isAutoPlay || !isInView || prefersReducedMotion()) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      if (window.innerWidth < 1024) return;
+      setSelectedId((prev) => {
+        const idx = prev === null ? 0 : ARCHITECTURE_NODES.findIndex((node) => node.id === prev);
+        const nextIdx = idx === -1 ? 0 : (idx + 1) % ARCHITECTURE_NODES.length;
+        return ARCHITECTURE_NODES[nextIdx].id;
+      });
+      setCycleKey((prev) => prev + 1);
+    }, AUTO_ADVANCE_MS);
+
+    return () => window.clearInterval(timer);
+  }, [isLaptop, isAutoPlay, isInView, manualResetCount]);
 
   const handleSelectStage = (id: string) => {
 
@@ -98,6 +135,8 @@ export const ArchitectureBlueprint: React.FC = () => {
     }
 
     setSelectedId(id);
+    setCycleKey((prev) => prev + 1);
+    setManualResetCount((prev) => prev + 1);
 
     if (width < 1024) {
       window.setTimeout(() => {
@@ -113,15 +152,39 @@ export const ArchitectureBlueprint: React.FC = () => {
   };
 
   return (
-    <div className="mt-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 lg:mt-4 lg:p-5 2xl:mt-6 2xl:p-6">
+    <div
+      ref={containerRef}
+      className="mt-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 lg:mt-4 lg:p-5 2xl:mt-6 2xl:p-6"
+    >
       {/* Card Header */}
-      <div className="flex flex-col gap-0.5 border-b border-[var(--line)] pb-3.5 sm:flex-row sm:items-baseline sm:gap-3 lg:pb-3.5 2xl:pb-4">
-        <h3 className="font-display text-lg font-semibold tracking-tight text-[var(--ink)] md:text-xl">
-          End-to-end serverless scheduling flow
-        </h3>
-        <span className="font-mono text-xs font-medium text-[var(--accent-text)]">
-          Serverless Pipeline Architecture
-        </span>
+      <div className="flex flex-col gap-0.5 border-b border-[var(--line)] pb-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 lg:pb-3.5 2xl:pb-4">
+        <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-3">
+          <h3 className="font-display text-lg font-semibold tracking-tight text-[var(--ink)] md:text-xl">
+            End-to-end serverless scheduling flow
+          </h3>
+          <span className="font-mono text-xs font-medium text-[var(--accent-text)]">
+            Serverless Pipeline Architecture
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setIsAutoPlay((prev) => !prev)}
+          aria-pressed={isAutoPlay}
+          className="hidden lg:inline-flex items-center gap-1.5 rounded-md border border-[var(--line-strong)] bg-[var(--canvas)] px-2.5 py-1 font-mono text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent-text)]"
+        >
+          {isAutoPlay ? (
+            <>
+              <Pause className="h-3 w-3 shrink-0" />
+              <span>Pause</span>
+            </>
+          ) : (
+            <>
+              <Play className="h-3 w-3 shrink-0" />
+              <span>Auto-play</span>
+            </>
+          )}
+        </button>
       </div>
 
       {/* Interactive 4-stage flow: Accordion on phone (<768px), 2x2 grid on iPad, horizontal row on laptop */}
@@ -177,16 +240,16 @@ export const ArchitectureBlueprint: React.FC = () => {
                       </span>
                       <span
                         aria-hidden="true"
-                        className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border bg-transparent md:hidden ${
+                        className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-[1.5px] bg-transparent md:hidden ${
                           isSelected
-                            ? 'border-[var(--accent-border)] text-[var(--accent-text)]'
-                            : 'border-[var(--line)] text-[var(--ink-muted)]'
+                            ? 'border-[var(--accent-border)] text-[var(--accent-text)] dark:border-[#60A5FA] dark:text-white'
+                            : 'border-[var(--line-strong)] text-[var(--ink)] dark:border-white/55 dark:text-white'
                         }`}
                       >
                         {isSelected ? (
-                          <ChevronUp className="h-4 w-4" />
+                          <ChevronUp className="h-4 w-4 stroke-[2.75]" />
                         ) : (
-                          <ChevronDown className="h-4 w-4" />
+                          <ChevronDown className="h-4 w-4 stroke-[2.75]" />
                         )}
                       </span>
                     </div>
@@ -200,6 +263,14 @@ export const ArchitectureBlueprint: React.FC = () => {
                       {node.scopeTag}
                     </p>
                   </div>
+
+                  {isDesktopSelected && isLaptop && isAutoPlay && isInView && (
+                    <span
+                      key={`${node.id}-${cycleKey}`}
+                      aria-hidden="true"
+                      className="animate-stage-progress pointer-events-none absolute inset-x-0 bottom-0 hidden h-[2px] bg-[var(--accent)] lg:block dark:bg-[#3B82F6]"
+                    />
+                  )}
                 </button>
 
                 {/* Phone-only inline accordion detail directly under the active stage */}
@@ -320,3 +391,4 @@ export const ArchitectureBlueprint: React.FC = () => {
     </div>
   );
 };
+  

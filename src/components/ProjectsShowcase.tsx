@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Check, ChevronDown, ChevronUp, Layers } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronDown, ChevronUp, Layers, Pause, Play } from 'lucide-react';
 import { ProjectCategory, ProjectItem } from '../types/portfolio';
+
+const AUTO_ADVANCE_MS = 5000;
 
 function prefersReducedMotion(): boolean {
   return (
@@ -26,12 +28,22 @@ export const ProjectsShowcase: React.FC<ProjectsShowcaseProps> = ({
   onResetFilter,
   onOpenModal,
 }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const detailPanelRef = useRef<HTMLDivElement>(null);
   const pendingScrollIdRef = useRef<string | null>(null);
 
   const [selectedId, setSelectedId] = useState<string | null>(projects[0]?.id ?? null);
   const [activeStageIndex, setActiveStageIndex] = useState<number>(0);
+  const [isLaptop, setIsLaptop] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.innerWidth >= 1024
+  );
+  const [isInView, setIsInView] = useState(false);
+  const [isAutoPlay, setIsAutoPlay] = useState<boolean>(
+    () => !prefersReducedMotion()
+  );
+  const [cycleKey, setCycleKey] = useState(0);
+  const [manualResetCount, setManualResetCount] = useState(0);
 
   // Sync selected project whenever filter changes so there is always a valid active project
   useEffect(() => {
@@ -82,6 +94,52 @@ export const ProjectsShowcase: React.FC<ProjectsShowcaseProps> = ({
   const activeProject =
     projects.find((project) => project.id === selectedId) ?? projects[0] ?? null;
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onResize = () => setIsLaptop(window.innerWidth >= 1024);
+    onResize();
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof window === 'undefined' || !('IntersectionObserver' in window)) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsInView(Boolean(entry?.isIntersecting)),
+      { threshold: 0.1 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (
+      !isLaptop ||
+      !isAutoPlay ||
+      !isInView ||
+      projects.length <= 1 ||
+      prefersReducedMotion()
+    ) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      if (window.innerWidth < 1024) return;
+      setSelectedId((prev) => {
+        const idx = prev === null ? 0 : projects.findIndex((p) => p.id === prev);
+        const nextIdx = idx === -1 ? 0 : (idx + 1) % projects.length;
+        return projects[nextIdx].id;
+      });
+      setActiveStageIndex(0);
+      setCycleKey((prev) => prev + 1);
+    }, AUTO_ADVANCE_MS);
+
+    return () => window.clearInterval(timer);
+  }, [isLaptop, isAutoPlay, isInView, projects, manualResetCount]);
+
   const handleSelectProject = (projectId: string) => {
 
     if (typeof window === 'undefined') {
@@ -115,6 +173,8 @@ export const ProjectsShowcase: React.FC<ProjectsShowcaseProps> = ({
 
     setSelectedId(projectId);
     setActiveStageIndex(0);
+    setCycleKey((prev) => prev + 1);
+    setManualResetCount((prev) => prev + 1);
 
     if (width < 1024) {
       window.setTimeout(() => {
@@ -144,7 +204,10 @@ export const ProjectsShowcase: React.FC<ProjectsShowcaseProps> = ({
     : 0;
 
   return (
-    <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 lg:p-4 2xl:p-6">
+    <div
+      ref={containerRef}
+      className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 lg:p-4 2xl:p-6"
+    >
       {projects.length === 0 || !activeProject ? (
         <div className="p-8 text-center">
           <p className="text-sm text-[var(--ink-secondary)]">
@@ -161,13 +224,35 @@ export const ProjectsShowcase: React.FC<ProjectsShowcaseProps> = ({
       ) : (
         <div key={activeFilter} className="animate-panel-fade">
           {/* Showcase Card Header */}
-          <div className="flex flex-col gap-1 border-b border-[var(--line)] pb-3 sm:flex-row sm:items-baseline sm:justify-between">
+          <div className="flex flex-col gap-1 border-b border-[var(--line)] pb-3 sm:flex-row sm:items-center sm:justify-between">
             <h3 className="font-display text-base font-semibold tracking-tight text-[var(--ink)] md:text-lg">
               Interactive Project Breakdown
             </h3>
-            <span className="hidden font-mono text-xs font-medium text-[var(--accent-text)] md:inline">
-              Showing {projects.length} of {allProjectsCount} · Full details without truncation
-            </span>
+            <div className="hidden items-center gap-3 md:flex">
+              <span className="font-mono text-xs font-medium text-[var(--accent-text)]">
+                Showing {projects.length} of {allProjectsCount} · Full details without truncation
+              </span>
+              {projects.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setIsAutoPlay((prev) => !prev)}
+                  aria-pressed={isAutoPlay}
+                  className="hidden lg:inline-flex items-center gap-1.5 rounded-md border border-[var(--line-strong)] bg-[var(--canvas)] px-2.5 py-1 font-mono text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent-text)]"
+                >
+                  {isAutoPlay ? (
+                    <>
+                      <Pause className="h-3 w-3 shrink-0" />
+                      <span>Pause</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-3 w-3 shrink-0" />
+                      <span>Auto-play</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Project Selector Cards Row (Accordion on phone <768px, 2-col grid on iPad, dynamic grid on laptop) */}
@@ -223,16 +308,16 @@ export const ProjectsShowcase: React.FC<ProjectsShowcaseProps> = ({
                         </span>
                         <span
                           aria-hidden="true"
-                          className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border md:hidden ${
+                          className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-[1.5px] bg-transparent md:hidden ${
                             isSelected
-                              ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
-                              : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink-muted)]'
+                              ? 'border-[var(--accent-border)] text-[var(--accent-text)] dark:border-[#60A5FA] dark:text-white'
+                              : 'border-[var(--line-strong)] text-[var(--ink)] dark:border-white/55 dark:text-white'
                           }`}
                         >
                           {isSelected ? (
-                            <ChevronUp className="h-4 w-4" />
+                            <ChevronUp className="h-4 w-4 stroke-[2.75]" />
                           ) : (
-                            <ChevronDown className="h-4 w-4" />
+                            <ChevronDown className="h-4 w-4 stroke-[2.75]" />
                           )}
                         </span>
                       </div>
@@ -248,6 +333,18 @@ export const ProjectsShowcase: React.FC<ProjectsShowcaseProps> = ({
                         </p>
                       )}
                     </div>
+
+                    {isDesktopSelected &&
+                      isLaptop &&
+                      isAutoPlay &&
+                      isInView &&
+                      projects.length > 1 && (
+                        <span
+                          key={`${project.id}-${cycleKey}`}
+                          aria-hidden="true"
+                          className="animate-stage-progress pointer-events-none absolute inset-x-0 bottom-0 hidden h-[2px] bg-[var(--accent)] lg:block dark:bg-[#3B82F6]"
+                        />
+                      )}
                   </button>
 
                   {/* Phone-only minimalist expanded card body (no nested boxes, no horizontal scroll) */}
