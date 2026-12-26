@@ -707,7 +707,7 @@ export default function App() {
               </div>
 
               <div className="animate-hero-enter animate-hero-delay-4 pt-1 lg:pt-0 lg:pb-0.5">
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[15px] font-medium text-[var(--ink)]">
+                <div className="flex flex-nowrap items-center gap-x-2 text-[clamp(11px,3.1vw,14px)] font-medium text-[var(--ink)] sm:flex-wrap sm:gap-x-5 sm:gap-y-2 sm:text-[15px]">
                   {portfolio.profile.location.split('·').map((part, idx) => {
                     const trimmed = part.trim();
                     const isLocation = idx === 0;
@@ -716,14 +716,14 @@ export default function App() {
                         {idx > 0 && (
                           <span
                             aria-hidden="true"
-                            className="hidden h-4 w-[1px] bg-[var(--line-strong)] sm:inline-block"
+                            className="inline-block h-3 w-[1px] shrink-0 bg-[var(--line-strong)] sm:h-4"
                           />
                         )}
-                        <span className="inline-flex items-center gap-2 sm:whitespace-nowrap">
+                        <span className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap sm:gap-2">
                           {isLocation ? (
-                            <MapPin className="h-4 w-4 text-[var(--accent-text)] shrink-0" />
+                            <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)] sm:h-4 sm:w-4" />
                           ) : (
-                            <Briefcase className="h-4 w-4 text-[var(--accent-text)] shrink-0" />
+                            <Briefcase className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)] sm:h-4 sm:w-4" />
                           )}
                           <span className={isLocation ? 'text-[var(--ink)]' : 'text-[var(--accent-text)] font-semibold'}>
                             {trimmed}
@@ -923,12 +923,20 @@ export default function App() {
                       <p className="font-mono text-sm font-medium tabular-nums text-[var(--accent-text)] xl:text-[15px]">
                         {item.period}
                       </p>
-                      <p className="mt-1 text-base font-semibold text-[var(--ink)] xl:text-[17px]">
-                        {item.company}
-                      </p>
-                      <p className="mt-0.5 text-sm text-[var(--ink-muted)] dark:text-zinc-400">
-                        {item.location}
-                      </p>
+                      <div className="mt-1 flex flex-nowrap items-baseline gap-x-1.5 md:block">
+                        <p className="min-w-0 truncate text-[15px] font-semibold text-[var(--ink)] md:mt-0 md:whitespace-normal md:overflow-visible md:text-base xl:text-[17px]">
+                          {item.company}
+                        </p>
+                        <span
+                          aria-hidden="true"
+                          className="shrink-0 text-xs text-[var(--ink-muted)] md:hidden"
+                        >
+                          ·
+                        </span>
+                        <p className="shrink-0 whitespace-nowrap text-xs font-medium text-[var(--ink-muted)] dark:text-zinc-400 md:mt-0.5 md:text-sm">
+                          {item.location}
+                        </p>
+                      </div>
 
                       {item.stack.length > 0 && (
                         <div className="no-scrollbar mt-3 flex flex-nowrap gap-1.5 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible md:pb-0 xl:mt-3.5">
