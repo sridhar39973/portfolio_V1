@@ -92,7 +92,7 @@ export const Header: React.FC<HeaderProps> = ({
         </nav>
 
         {/* Zone 3: Theme switch + primary Contact action + mobile toggle */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           <button
             type="button"
             role="switch"
@@ -100,7 +100,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={onToggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
             title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            className={`relative inline-flex h-11 w-[68px] cursor-pointer items-center justify-between rounded-full border p-1 transition-colors duration-200 whitespace-nowrap shrink-0 sm:w-[76px] md:h-10 ${
+            className={`relative inline-flex h-9 w-[60px] cursor-pointer items-center justify-between rounded-full border p-1 transition-colors duration-200 whitespace-nowrap shrink-0 sm:h-10 sm:w-[76px] ${
               theme === 'dark'
                 ? 'border-[#3B82F6]/65 bg-[#111C33] shadow-[inset_0_1px_4px_rgba(0,0,0,0.45),0_0_0_1px_rgba(59,130,246,0.12)] hover:border-[#60A5FA]'
                 : 'border-[#1E40AF]/35 bg-[#EBF1F8] shadow-[inset_0_1px_3px_rgba(30,64,175,0.14)] hover:border-[#1E40AF]/75'
@@ -109,32 +109,32 @@ export const Header: React.FC<HeaderProps> = ({
             {/* Sliding active thumb */}
             <span
               aria-hidden="true"
-              className={`pointer-events-none absolute top-1/2 left-1 h-7 w-7 -translate-y-1/2 rounded-full transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] sm:h-7.5 sm:w-7.5 ${
+              className={`pointer-events-none absolute top-1/2 left-1 h-6.5 w-6.5 -translate-y-1/2 rounded-full transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] sm:h-7.5 sm:w-7.5 ${
                 theme === 'dark'
                   ? 'translate-x-0 bg-gradient-to-b from-[#3B82F6] to-[#1D4ED8] shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_2px_6px_rgba(37,99,235,0.45)]'
-                  : 'translate-x-[30px] sm:translate-x-[36px] bg-gradient-to-b from-[#2563EB] to-[#1E40AF] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_2px_6px_rgba(30,64,175,0.35)]'
+                  : 'translate-x-[24px] sm:translate-x-[36px] bg-gradient-to-b from-[#2563EB] to-[#1E40AF] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_2px_6px_rgba(30,64,175,0.35)]'
               }`}
             />
             <span
-              className={`relative z-10 flex h-7 w-7 items-center justify-center transition-colors duration-200 sm:h-7.5 sm:w-7.5 ${
+              className={`relative z-10 flex h-6.5 w-6.5 items-center justify-center transition-colors duration-200 sm:h-7.5 sm:w-7.5 ${
                 theme === 'dark' ? 'text-white' : 'text-[#475569]'
               }`}
             >
-              <Moon className="h-3.5 w-3.5" />
+              <Moon className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
             </span>
             <span
-              className={`relative z-10 flex h-7 w-7 items-center justify-center transition-colors duration-200 sm:h-7.5 sm:w-7.5 ${
+              className={`relative z-10 flex h-6.5 w-6.5 items-center justify-center transition-colors duration-200 sm:h-7.5 sm:w-7.5 ${
                 theme === 'light' ? 'text-white' : 'text-[#93C5FD]'
               }`}
             >
-              <Sun className="h-3.5 w-3.5" />
+              <Sun className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
             </span>
           </button>
 
           <a
             href="#contact"
             aria-current={activeSection === 'contact' ? 'location' : undefined}
-            className={`btn-primary inline-flex min-h-11 items-center justify-center rounded-lg px-3.5 text-sm font-semibold leading-none whitespace-nowrap shrink-0 sm:px-4 md:h-10 md:min-h-0 md:px-5 md:text-[15px] ${
+            className={`btn-primary inline-flex h-8 items-center justify-center rounded-md px-2.5 text-xs font-semibold leading-none whitespace-nowrap shrink-0 sm:h-10 sm:rounded-lg sm:px-4 sm:text-sm md:px-5 md:text-[15px] ${
               activeSection === 'contact'
                 ? 'ring-2 ring-[var(--accent-text)] ring-offset-2 ring-offset-[var(--canvas)]'
                 : ''

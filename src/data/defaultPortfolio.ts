@@ -89,11 +89,11 @@ export const DEFAULT_PORTFOLIO: PortfolioData = {
     roleLine: 'Backend Developer · L2 Production Support · AI-Assisted UI/UX, Front End Developer',
     heroHeadline: 'Building reliable Node.js and AWS serverless systems for healthcare scheduling.',
     heroLead:
-      'Backend developer with two years of experience automating EMR integrations, serverless file processing, production support fixes, and client reporting pipelines—recently joined a new company while using AI-assisted UI/UX tools to build clean, responsive frontends.',
+      'Backend developer with 2+ years of experience building Node.js and AWS serverless pipelines for healthcare scheduling, from EMR integrations to production support and client reporting. I also build responsive frontends with AI-assisted UI/UX.',
     location: 'Coimbatore, India · Joined a New Company',
-    email: 'sridhargemini15@gmail.com',
-    linkedinUrl: 'https://linkedin.com',
-    githubUrl: 'https://github.com',
+    email: 'k.sridhar.dev@gmail.com',
+    linkedinUrl: 'https://www.linkedin.com/in/sridhar-kumar-436284244/',
+    githubUrl: 'https://github.com/sridhar39973',
     resumeUrl: '',
     availabilityNote:
       'Always happy to connect with fellow engineers, discuss backend architecture, healthcare EMR integrations, serverless automation, or L2 production support practices.',

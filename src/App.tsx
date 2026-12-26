@@ -343,8 +343,29 @@ export default function App() {
       <main className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10 lg:px-12">
         {/* Hero Section: Mobile executive priority (KPIs before architecture card); desktop 1024px+ exact single-screen fit */}
         <section id="hero" className="page-section page-section-hero flex flex-col gap-5 py-8 sm:py-10 lg:justify-evenly lg:gap-0 lg:py-0">
-          <p className="animate-hero-enter order-1 w-full text-left text-[13px] font-semibold leading-snug text-[var(--accent-text)] sm:text-base md:text-lg lg:order-none lg:py-0 lg:text-[1.08rem] xl:text-[1.15rem] lg:whitespace-nowrap">
-            {portfolio.profile.roleLine}
+          <p className="animate-hero-enter order-1 w-full text-left text-[12.5px] font-semibold leading-snug text-[var(--accent-text)] sm:text-base md:text-lg lg:order-none lg:py-0 lg:text-[1.08rem] xl:text-[1.15rem] lg:whitespace-nowrap">
+            {(() => {
+              const parts = portfolio.profile.roleLine.split(' · ');
+              if (parts.length < 3) return portfolio.profile.roleLine;
+              const secondLine = parts.slice(2).join(' · ');
+              return (
+                <>
+                  <span>{parts.slice(0, 2).join(' · ')}</span>
+                  <span className="hidden lg:inline"> · </span>
+                  <span className="block lg:inline">
+                    {secondLine.split(/(AI-\S+)/).map((chunk, i) =>
+                      chunk.startsWith('AI-') ? (
+                        <span key={i} className="whitespace-nowrap">
+                          {chunk}
+                        </span>
+                      ) : (
+                        chunk
+                      )
+                    )}
+                  </span>
+                </>
+              );
+            })()}
           </p>
 
           <div className="contents lg:grid lg:grid-cols-12 lg:items-stretch lg:gap-10 xl:gap-12">
@@ -356,51 +377,51 @@ export default function App() {
                 {portfolio.profile.heroLead}
               </p>
 
-              <div className="animate-hero-enter animate-hero-delay-3 flex flex-wrap items-center gap-3 md:gap-4">
+              <div className="animate-hero-enter animate-hero-delay-3 flex flex-nowrap items-center gap-2 sm:gap-3 md:gap-4">
                 <a
                   href="#projects"
-                  className="btn-primary group inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-5 py-2 text-[15px] font-bold text-white whitespace-nowrap shrink-0 xl:min-h-[46px] xl:px-6 xl:py-2.5"
+                  className="btn-primary group inline-flex h-9 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[12.5px] font-bold text-white whitespace-nowrap shrink-0 sm:h-auto sm:min-h-[44px] sm:gap-2 sm:rounded-lg sm:px-5 sm:py-2 sm:text-[15px] xl:min-h-[46px] xl:px-6 xl:py-2.5"
                 >
                   <span className="relative z-10">View Projects</span>
-                  <ArrowRight className="relative z-10 h-4 w-4 stroke-[2.5] transition-transform duration-150 group-hover:translate-x-1" />
+                  <ArrowRight className="relative z-10 h-3.5 w-3.5 stroke-[2.5] transition-transform duration-150 group-hover:translate-x-1 sm:h-4 sm:w-4" />
                 </a>
                 <a
                   href="#architecture"
-                  className="btn-secondary inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-5 py-2 text-[15px] font-semibold whitespace-nowrap shrink-0 xl:min-h-[46px] xl:py-2.5"
+                  className="btn-secondary inline-flex h-9 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[12.5px] font-semibold whitespace-nowrap shrink-0 sm:h-auto sm:min-h-[44px] sm:gap-2 sm:rounded-lg sm:px-5 sm:py-2 sm:text-[15px] xl:min-h-[46px] xl:py-2.5"
                 >
                   System Architecture
-                  <ArrowUpRight className="h-4 w-4 text-[var(--accent-text)] stroke-[2.25]" />
+                  <ArrowUpRight className="h-3.5 w-3.5 text-[var(--accent-text)] stroke-[2.25] sm:h-4 sm:w-4" />
                 </a>
               </div>
 
               {/* Front-Page Direct Profile & Resume Hyperlinks */}
               <div
                 aria-label="Direct links"
-                className="animate-hero-enter animate-hero-delay-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] font-medium text-[var(--ink-secondary)] sm:gap-x-5 md:text-[15px] lg:gap-y-2 xl:gap-x-6"
+                className="animate-hero-enter animate-hero-delay-4 flex flex-nowrap items-center justify-between gap-2 text-[12.5px] font-medium text-[var(--ink-secondary)] sm:flex-wrap sm:justify-start sm:gap-x-5 sm:gap-y-1 sm:text-[14px] md:text-[15px] lg:gap-y-2 xl:gap-x-6"
               >
                 <a
                   href={portfolio.profile.linkedinUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-h-11 items-center gap-2 hover:text-[var(--accent-text)] transition-colors whitespace-nowrap shrink-0 underline-offset-4 hover:underline lg:min-h-[36px]"
+                  className="inline-flex min-h-11 items-center gap-1.5 hover:text-[var(--accent-text)] transition-colors whitespace-nowrap shrink-0 underline-offset-4 hover:underline sm:gap-2 lg:min-h-[36px]"
                 >
-                  <LinkedInIcon className="h-[18px] w-[18px] shrink-0" />
+                  <LinkedInIcon className="h-4 w-4 shrink-0 sm:h-[18px] sm:w-[18px]" />
                   LinkedIn
                 </a>
                 <a
                   href={portfolio.profile.githubUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-h-11 items-center gap-2 hover:text-[var(--accent-text)] transition-colors whitespace-nowrap shrink-0 underline-offset-4 hover:underline lg:min-h-[36px]"
+                  className="inline-flex min-h-11 items-center gap-1.5 hover:text-[var(--accent-text)] transition-colors whitespace-nowrap shrink-0 underline-offset-4 hover:underline sm:gap-2 lg:min-h-[36px]"
                 >
-                  <GitHubBadgeIcon className="h-[18px] w-[18px] shrink-0" />
+                  <GitHubBadgeIcon className="h-4 w-4 shrink-0 sm:h-[18px] sm:w-[18px]" />
                   GitHub
                 </a>
                 <a
                   href={`mailto:${portfolio.profile.email}`}
-                  className="inline-flex min-h-11 items-center gap-2 hover:text-[var(--accent-text)] transition-colors whitespace-nowrap shrink-0 underline-offset-4 hover:underline lg:min-h-[36px]"
+                  className="inline-flex min-h-11 items-center gap-1.5 hover:text-[var(--accent-text)] transition-colors whitespace-nowrap shrink-0 underline-offset-4 hover:underline sm:gap-2 lg:min-h-[36px]"
                 >
-                  <EmailBadgeIcon className="h-[18px] w-[18px] shrink-0" />
+                  <EmailBadgeIcon className="h-4 w-4 shrink-0 sm:h-[18px] sm:w-[18px]" />
                   Email
                 </a>
                 {portfolio.profile.resumeUrl?.trim() ? (
@@ -408,19 +429,19 @@ export default function App() {
                     href={portfolio.profile.resumeUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex min-h-11 items-center gap-2 text-[var(--ink)] hover:text-[var(--accent-text)] transition-colors whitespace-nowrap shrink-0 underline-offset-4 hover:underline lg:min-h-[36px]"
+                    className="inline-flex min-h-11 items-center gap-1.5 text-[var(--ink)] hover:text-[var(--accent-text)] transition-colors whitespace-nowrap shrink-0 underline-offset-4 hover:underline sm:gap-2 lg:min-h-[36px]"
                   >
-                    <ResumeBadgeIcon className="h-[18px] w-[18px] shrink-0" />
-                    View Resume
+                    <ResumeBadgeIcon className="h-4 w-4 shrink-0 sm:h-[18px] sm:w-[18px]" />
+                    Resume
                   </a>
                 ) : (
                   <button
                     type="button"
                     onClick={() => setResumeOpen(true)}
-                    className="inline-flex min-h-11 items-center gap-2 text-[var(--ink)] hover:text-[var(--accent-text)] transition-colors whitespace-nowrap shrink-0 underline-offset-4 hover:underline lg:min-h-[36px]"
+                    className="inline-flex min-h-11 items-center gap-1.5 text-[var(--ink)] hover:text-[var(--accent-text)] transition-colors whitespace-nowrap shrink-0 underline-offset-4 hover:underline sm:gap-2 lg:min-h-[36px]"
                   >
-                    <ResumeBadgeIcon className="h-[18px] w-[18px] shrink-0" />
-                    View Resume
+                    <ResumeBadgeIcon className="h-4 w-4 shrink-0 sm:h-[18px] sm:w-[18px]" />
+                    Resume
                   </button>
                 )}
               </div>
