@@ -24,6 +24,10 @@ import {
 import { AppreciationShowcase } from './components/AppreciationShowcase';
 import { ArchitectureBlueprint } from './components/ArchitectureBlueprint';
 import { Header } from './components/Header';
+import {
+  MobileMarqueeStrip,
+  MobileMarqueeStripHandle,
+} from './components/MobileMarqueeStrip';
 import { ProjectModal } from './components/ProjectModal';
 import { ProjectsShowcase } from './components/ProjectsShowcase';
 import { ResumeModal } from './components/ResumeModal';
@@ -204,42 +208,23 @@ export default function App() {
   // Mobile interactive UI state
   const [aboutExpanded, setAboutExpanded] = useState(false);
   const [expandedExperience, setExpandedExperience] = useState<Record<string, boolean>>({});
-  const projectFiltersRef = useRef<HTMLDivElement>(null);
+  const projectFiltersRef = useRef<MobileMarqueeStripHandle>(null);
   const filterTrackRef = useRef<HTMLDivElement>(null);
   const filterThumbRef = useRef<HTMLDivElement>(null);
   const upBtnRef = useRef<HTMLAnchorElement>(null);
   const [canScrollFiltersLeft, setCanScrollFiltersLeft] = useState(false);
   const [canScrollFiltersRight, setCanScrollFiltersRight] = useState(false);
 
-  const syncFilterProgress = () => {
-    const el = projectFiltersRef.current;
-    if (!el) return;
-    const maxScroll = el.scrollWidth - el.clientWidth;
-    setCanScrollFiltersLeft(el.scrollLeft > 4);
-    setCanScrollFiltersRight(maxScroll > 4 && el.scrollLeft < maxScroll - 4);
-
-    const track = filterTrackRef.current;
-    const thumb = filterThumbRef.current;
-    if (track && thumb) {
-      const trackWidth = track.clientWidth;
-      if (maxScroll > 4 && el.scrollWidth > 0 && trackWidth > 0) {
-        const thumbWidth = Math.max(40, (el.clientWidth / el.scrollWidth) * trackWidth);
-        const ratio = Math.min(1, Math.max(0, el.scrollLeft / maxScroll));
-        thumb.style.width = `${thumbWidth}px`;
-        thumb.style.transform = `translateX(${ratio * (trackWidth - thumbWidth)}px)`;
-      } else {
-        thumb.style.width = '100%';
-        thumb.style.transform = 'translateX(0px)';
-      }
-    }
+  const handleFilterEdgeChange = ({
+    canLeft,
+    canRight,
+  }: {
+    canLeft: boolean;
+    canRight: boolean;
+  }) => {
+    setCanScrollFiltersLeft(canLeft);
+    setCanScrollFiltersRight(canRight);
   };
-
-  useEffect(() => {
-    if (isContactPage) return;
-    syncFilterProgress();
-    window.addEventListener('resize', syncFilterProgress, { passive: true });
-    return () => window.removeEventListener('resize', syncFilterProgress);
-  }, [isContactPage]);
 
   useEffect(() => {
     const pageTitle = `${portfolio.profile.name} — Backend & Systems Portfolio`;
@@ -939,7 +924,13 @@ export default function App() {
                       </div>
 
                       {item.stack.length > 0 && (
-                        <div className="no-scrollbar mt-3 flex flex-nowrap gap-1.5 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible md:pb-0 xl:mt-3.5">
+                        <MobileMarqueeStrip
+                          gapClassName="gap-1.5"
+                          speedPxPerSec={32}
+                          pauseDurationMs={1000}
+                          returnDurationMs={550}
+                          containerClassName="mt-3 pb-1 md:pb-0 xl:mt-3.5"
+                        >
                           {item.stack.map((tech) => (
                             <span
                               key={tech}
@@ -948,7 +939,7 @@ export default function App() {
                               {tech}
                             </span>
                           ))}
-                        </div>
+                        </MobileMarqueeStrip>
                       )}
                     </div>
 
@@ -1018,7 +1009,7 @@ export default function App() {
                     type="button"
                     aria-label="Scroll filters left"
                     onClick={() => {
-                      projectFiltersRef.current?.scrollBy({ left: -180, behavior: 'smooth' });
+                      projectFiltersRef.current?.nudge(-180);
                     }}
                     className="absolute inset-x-auto top-1.5 bottom-3.5 left-0 z-10 flex w-8 items-center justify-start bg-gradient-to-r from-[var(--surface)] via-[var(--surface)]/95 to-transparent pl-1 text-[var(--accent-text)] md:hidden"
                   >
@@ -1026,12 +1017,17 @@ export default function App() {
                   </button>
                 )}
 
-                <div
+                <MobileMarqueeStrip
                   ref={projectFiltersRef}
                   role="group"
-                  aria-label="Filter projects by category"
-                  onScroll={syncFilterProgress}
-                  className="no-scrollbar flex flex-nowrap items-center gap-1 overflow-x-auto md:flex-wrap md:gap-1.5 md:overflow-visible"
+                  ariaLabel="Filter projects by category"
+                  gapClassName="gap-1 md:gap-1.5"
+                  speedPxPerSec={32}
+                  pauseDurationMs={1000}
+                  returnDurationMs={550}
+                  thumbRef={filterThumbRef}
+                  thumbTrackRef={filterTrackRef}
+                  onEdgeChange={handleFilterEdgeChange}
                 >
                   {PROJECT_FILTERS.map((filter) => {
                     const active = activeFilter === filter;
@@ -1043,11 +1039,7 @@ export default function App() {
                         onClick={(e) => {
                           setActiveFilter(filter);
                           if (window.innerWidth < 768) {
-                            e.currentTarget.scrollIntoView({
-                              behavior: 'smooth',
-                              inline: 'nearest',
-                              block: 'nearest',
-                            });
+                            projectFiltersRef.current?.focusChild(e.currentTarget);
                           }
                         }}
                         className={`inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap transition-colors sm:px-3.5 sm:text-sm md:min-h-11 md:px-4 md:text-sm lg:min-h-[42px] lg:px-4 lg:py-2 xl:px-4.5 ${
@@ -1060,7 +1052,7 @@ export default function App() {
                       </button>
                     );
                   })}
-                </div>
+                </MobileMarqueeStrip>
 
                 {/* Sleek horizontal scroll indicator track (phone only) */}
                 <div
@@ -1079,7 +1071,7 @@ export default function App() {
                     type="button"
                     aria-label="Scroll filters right"
                     onClick={() => {
-                      projectFiltersRef.current?.scrollBy({ left: 180, behavior: 'smooth' });
+                      projectFiltersRef.current?.nudge(180);
                     }}
                     className="absolute inset-x-auto top-1.5 bottom-3.5 right-0 z-10 flex w-8 items-center justify-end bg-gradient-to-l from-[var(--surface)] via-[var(--surface)]/95 to-transparent pr-1 text-[var(--accent-text)] md:hidden"
                   >
@@ -1798,16 +1790,16 @@ export default function App() {
                     <button
                       type="button"
                       onClick={handleCopyEmail}
-                      className="btn-secondary inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-base font-medium whitespace-nowrap"
+                      className="btn-secondary inline-flex min-h-8 shrink-0 items-center justify-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap"
                     >
                       {copiedEmail ? (
                         <>
-                          <Check className="h-4 w-4 text-[var(--accent-text)]" />
+                          <Check className="h-3 w-3 text-[var(--accent-text)]" />
                           Copied
                         </>
                       ) : (
                         <>
-                          <Copy className="h-4 w-4" />
+                          <Copy className="h-3 w-3" />
                           Copy
                         </>
                       )}
