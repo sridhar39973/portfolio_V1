@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
+  ArrowLeft,
   ArrowRight,
   ArrowUp,
   ArrowUpRight,
@@ -8,15 +9,19 @@ import {
   BadgeCheck,
   Briefcase,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Cloud,
   Copy,
   FileText,
   GraduationCap,
+  Mail,
   MapPin,
   ShieldCheck,
   Sparkles,
   TrendingDown,
 } from 'lucide-react';
+import { AppreciationShowcase } from './components/AppreciationShowcase';
 import { ArchitectureBlueprint } from './components/ArchitectureBlueprint';
 import { Header } from './components/Header';
 import { ProjectModal } from './components/ProjectModal';
@@ -120,6 +125,16 @@ const PROJECT_FILTERS: ProjectCategory[] = [
   'Calendar & Sync',
 ];
 
+const SECTION_IDS = [
+  'hero',
+  'about',
+  'experience',
+  'projects',
+  'skills',
+  'appreciation',
+  'education',
+] as const;
+
 function loadSavedPortfolio(): PortfolioData {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -165,10 +180,17 @@ export default function App() {
   const [theme, setTheme] = useState<'dark' | 'light'>(getInitialTheme);
   const [activeFilter, setActiveFilter] = useState<ProjectCategory>('All');
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
+  const [projectAdvanceRequest, setProjectAdvanceRequest] = useState<{
+    projectId: string;
+    token: number;
+  } | null>(null);
   const [resumeOpen, setResumeOpen] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [activePipelineIndex, setActivePipelineIndex] = useState(0);
   const [pipelinePaused, setPipelinePaused] = useState(false);
+  const [isContactPage, setIsContactPage] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.location.hash === '#contact'
+  );
   const [activeSection, setActiveSection] = useState<string>('hero');
   const [showFloatingTop, setShowFloatingTop] = useState(false);
 
@@ -179,6 +201,127 @@ export default function App() {
   const [submittedNote, setSubmittedNote] = useState<string | null>(null);
   const [lastDraft, setLastDraft] = useState<{ mailtoUrl: string; plainText: string } | null>(null);
   const [copiedDraft, setCopiedDraft] = useState(false);
+
+  // Mobile interactive UI state
+  const [aboutExpanded, setAboutExpanded] = useState(false);
+  const [expandedExperience, setExpandedExperience] = useState<Record<string, boolean>>({});
+  const projectFiltersRef = useRef<HTMLDivElement>(null);
+  const filterTrackRef = useRef<HTMLDivElement>(null);
+  const filterThumbRef = useRef<HTMLDivElement>(null);
+  const upBtnRef = useRef<HTMLAnchorElement>(null);
+  const filtersPausedUntilRef = useRef<number>(0);
+  const filtersPosRef = useRef<number>(0);
+  const [canScrollFiltersLeft, setCanScrollFiltersLeft] = useState(false);
+  const [canScrollFiltersRight, setCanScrollFiltersRight] = useState(false);
+
+  const syncFilterProgress = () => {
+    const el = projectFiltersRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    setCanScrollFiltersLeft(el.scrollLeft > 4);
+    setCanScrollFiltersRight(maxScroll > 4 && el.scrollLeft < maxScroll - 4);
+
+    const track = filterTrackRef.current;
+    const thumb = filterThumbRef.current;
+    if (track && thumb) {
+      const trackWidth = track.clientWidth;
+      if (maxScroll > 4 && el.scrollWidth > 0 && trackWidth > 0) {
+        const thumbWidth = Math.max(40, (el.clientWidth / el.scrollWidth) * trackWidth);
+        const ratio = Math.min(1, Math.max(0, el.scrollLeft / maxScroll));
+        thumb.style.width = `${thumbWidth}px`;
+        thumb.style.transform = `translateX(${ratio * (trackWidth - thumbWidth)}px)`;
+      } else {
+        thumb.style.width = '100%';
+        thumb.style.transform = 'translateX(0px)';
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (isContactPage) return;
+    syncFilterProgress();
+    window.addEventListener('resize', syncFilterProgress, { passive: true });
+    return () => window.removeEventListener('resize', syncFilterProgress);
+  }, [isContactPage]);
+
+  // Smooth continuous horizontal auto-scroll on phone (<768px) using a float accumulator
+  // so sub-pixel steps never get rounded back to 0 on integer-scrollLeft browsers.
+  useEffect(() => {
+    if (isContactPage) return;
+    const el = projectFiltersRef.current;
+    if (!el || typeof window === 'undefined') return;
+
+    let rafId = 0;
+    let lastTime = performance.now();
+    let holdUntil = performance.now() + 600;
+    let isPointerDown = false;
+    filtersPosRef.current = el.scrollLeft;
+    const speedPxPerSec = 40;
+
+    const pauseForUser = () => {
+      filtersPausedUntilRef.current = performance.now() + 2800;
+      filtersPosRef.current = el.scrollLeft;
+    };
+    const onPointerDown = () => {
+      isPointerDown = true;
+      pauseForUser();
+    };
+    const onPointerUp = () => {
+      isPointerDown = false;
+      filtersPosRef.current = el.scrollLeft;
+      filtersPausedUntilRef.current = performance.now() + 2200;
+    };
+
+    el.addEventListener('touchstart', onPointerDown, { passive: true });
+    el.addEventListener('touchmove', pauseForUser, { passive: true });
+    el.addEventListener('touchend', onPointerUp, { passive: true });
+    el.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('pointerup', onPointerUp, { passive: true });
+    el.addEventListener('wheel', pauseForUser, { passive: true });
+
+    const step = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+      lastTime = now;
+
+      if (window.innerWidth < 768) {
+        const maxScroll = el.scrollWidth - el.clientWidth;
+        if (maxScroll > 4) {
+          if (!isPointerDown && now >= filtersPausedUntilRef.current && now >= holdUntil) {
+            if (filtersPosRef.current >= maxScroll - 0.5) {
+              // Loop strictly left-to-right: reset cleanly to start after holding at the end
+              filtersPosRef.current = 0;
+              el.scrollLeft = 0;
+              holdUntil = now + 1200;
+            } else {
+              const next = Math.min(maxScroll, filtersPosRef.current + speedPxPerSec * dt);
+              filtersPosRef.current = next;
+              el.scrollLeft = next;
+              if (next >= maxScroll) {
+                holdUntil = now + 1800;
+              }
+            }
+          } else if (isPointerDown || now < filtersPausedUntilRef.current) {
+            filtersPosRef.current = el.scrollLeft;
+          }
+          syncFilterProgress();
+        }
+      }
+
+      rafId = window.requestAnimationFrame(step);
+    };
+
+    rafId = window.requestAnimationFrame(step);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      el.removeEventListener('touchstart', onPointerDown);
+      el.removeEventListener('touchmove', pauseForUser);
+      el.removeEventListener('touchend', onPointerUp);
+      el.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointerup', onPointerUp);
+      el.removeEventListener('wheel', pauseForUser);
+    };
+  }, [isContactPage]);
 
   useEffect(() => {
     const pageTitle = `${portfolio.profile.name} — Backend & Systems Portfolio`;
@@ -212,43 +355,159 @@ export default function App() {
   }, [portfolio.profile.name]);
 
   useEffect(() => {
-    const sectionIds = [
-      'hero',
-      'about',
-      'experience',
-      'projects',
-      'skills',
-      'appreciation',
-      'education',
-      'contact',
-    ];
+    if (isContactPage) {
+      setActiveSection('contact');
+      setShowFloatingTop(false);
+      return;
+    }
 
-    const updateActiveFromScroll = () => {
-      const offset = 120;
+    const ratios = new Map<string, number>();
+
+    const selectCurrentSection = () => {
       const scrollY = window.scrollY;
-      let current = 'hero';
+      const isAtBottom =
+        window.innerHeight + scrollY >= document.documentElement.scrollHeight - 48;
 
-      for (const id of sectionIds) {
+      if (isAtBottom) {
+        setActiveSection('education');
+      } else {
+        let bestId = 'hero';
+        let bestRatio = 0;
+
+        for (const id of SECTION_IDS) {
+          const ratio = ratios.get(id) ?? 0;
+          if (ratio > bestRatio) {
+            bestRatio = ratio;
+            bestId = id;
+          }
+        }
+
+        if (bestRatio === 0) {
+          const headerEl = document.querySelector('header');
+          const offset = (headerEl ? headerEl.getBoundingClientRect().height : 56) + 48;
+          for (const id of SECTION_IDS) {
+            const el = document.getElementById(id);
+            if (!el) continue;
+            const top = el.getBoundingClientRect().top + scrollY;
+            if (scrollY + offset >= top) {
+              bestId = id;
+            }
+          }
+        }
+
+        setActiveSection(bestId);
+      }
+
+      setShowFloatingTop(scrollY > 600 || isAtBottom);
+    };
+
+    let observer: IntersectionObserver | null = null;
+    if ('IntersectionObserver' in window) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            ratios.set(entry.target.id, entry.isIntersecting ? entry.intersectionRatio : 0);
+          }
+          selectCurrentSection();
+        },
+        {
+          threshold: [0, 0.15, 0.35, 0.55, 0.75],
+          rootMargin: '-64px 0px -25% 0px',
+        }
+      );
+
+      for (const id of SECTION_IDS) {
         const el = document.getElementById(id);
-        if (!el) continue;
-        const top = el.getBoundingClientRect().top + scrollY;
-        if (scrollY + offset >= top) {
-          current = id;
+        if (el) observer.observe(el);
+      }
+    }
+
+    selectCurrentSection();
+    window.addEventListener('scroll', selectCurrentSection, { passive: true });
+    window.addEventListener('resize', selectCurrentSection, { passive: true });
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('scroll', selectCurrentSection);
+      window.removeEventListener('resize', selectCurrentSection);
+    };
+  }, [isContactPage]);
+
+  // Adjust floating up arrow dynamically so it avoids colliding with page content
+  useEffect(() => {
+    let rafId = 0;
+
+    const adjustArrow = (el: HTMLElement | null) => {
+      if (!el) return;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const size = el.offsetWidth || (vw >= 768 ? 44 : 48);
+      const cs = window.getComputedStyle(el);
+      const edgeX = Math.max(vw >= 768 ? 24 : 16, parseFloat(cs.right) || 0);
+      const edgeY = Math.max(vw >= 768 ? 24 : 16, parseFloat(cs.bottom) || 0);
+
+      const restLeft = vw - edgeX - size;
+      const restRight = restLeft + size;
+      const restBottom = vh - edgeY;
+      const restTop = restBottom - size;
+
+      const targets = document.querySelectorAll<HTMLElement>(
+        'main a, main button, main input, main textarea, main footer'
+      );
+
+      let collides = false;
+      let lift = 0;
+      const pad = 6;
+
+      for (const target of targets) {
+        if (target.offsetParent === null) continue;
+        const rect = target.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) continue;
+        if (rect.bottom < restTop - pad || rect.top > restBottom + pad) continue;
+        if (rect.right < restLeft - pad || rect.left > restRight + pad) continue;
+
+        collides = true;
+        // Prefer nudging gently above low bottom-edge controls or footer text
+        const needed = Math.ceil(restBottom - rect.top + 8);
+        if (needed > lift) {
+          lift = needed;
         }
       }
 
-      setActiveSection(current);
-      setShowFloatingTop(scrollY > 420 && current !== 'contact');
+      const clampedLift = Math.min(lift, 76);
+      el.style.transform = clampedLift > 0 ? `translateY(-${clampedLift}px)` : '';
+      el.style.opacity = collides && lift > 76 ? '0.6' : '1';
     };
 
-    updateActiveFromScroll();
-    window.addEventListener('scroll', updateActiveFromScroll, { passive: true });
-    window.addEventListener('resize', updateActiveFromScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', updateActiveFromScroll);
-      window.removeEventListener('resize', updateActiveFromScroll);
+    const scheduleCheck = () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        adjustArrow(upBtnRef.current);
+      });
     };
-  }, []);
+
+    scheduleCheck();
+    window.addEventListener('scroll', scheduleCheck, { passive: true });
+    window.addEventListener('resize', scheduleCheck, { passive: true });
+    window.addEventListener('click', scheduleCheck, { passive: true });
+
+    const mainEl = document.querySelector('main');
+    const mutationObserver =
+      mainEl && 'MutationObserver' in window
+        ? new MutationObserver(scheduleCheck)
+        : null;
+    if (mainEl && mutationObserver) {
+      mutationObserver.observe(mainEl, { childList: true, subtree: true, attributes: true });
+    }
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      mutationObserver?.disconnect();
+      window.removeEventListener('scroll', scheduleCheck);
+      window.removeEventListener('resize', scheduleCheck);
+      window.removeEventListener('click', scheduleCheck);
+    };
+  }, [activeSection, showFloatingTop]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -283,7 +542,7 @@ export default function App() {
     try {
       await navigator.clipboard.writeText(portfolio.profile.email);
       setCopiedEmail(true);
-      window.setTimeout(() => setCopiedEmail(false), 2200);
+      window.setTimeout(() => setCopiedEmail(false), 2000);
     } catch {
       setCopiedEmail(false);
     }
@@ -331,18 +590,98 @@ export default function App() {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
 
+  const handleCloseProjectModal = () => {
+    if (selectedProject && window.innerWidth < 768) {
+      setProjectAdvanceRequest((prev) => ({
+        projectId: selectedProject.id,
+        token: (prev?.token ?? 0) + 1,
+      }));
+    }
+    setSelectedProject(null);
+  };
+
+  const scrollToHref = (href: string, instant = false) => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const behavior: ScrollBehavior = instant || reduced ? 'auto' : 'smooth';
+    if (href === '#top' || !href.startsWith('#')) {
+      window.scrollTo({ top: 0, behavior });
+      return;
+    }
+    const target = document.getElementById(href.slice(1));
+    if (!target) {
+      window.scrollTo({ top: 0, behavior });
+      return;
+    }
+    const headerEl = document.querySelector('header');
+    const headerOffset = headerEl ? headerEl.getBoundingClientRect().height : 56;
+    const top = Math.max(0, target.getBoundingClientRect().top + window.scrollY - headerOffset);
+    window.scrollTo({ top, behavior });
+  };
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const hash = window.location.hash;
+      if (hash === '#contact') {
+        setIsContactPage(true);
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      } else {
+        setIsContactPage(false);
+        if (hash && hash !== '#top') {
+          window.setTimeout(() => scrollToHref(hash, true), 40);
+        }
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const handleNavigate = (href: string) => {
+    if (href === '#contact') {
+      setIsContactPage(true);
+      if (window.location.hash !== '#contact') {
+        window.history.pushState(null, '', '#contact');
+      }
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      return;
+    }
+
+    const nextUrl =
+      href === '#top'
+        ? `${window.location.pathname}${window.location.search}`
+        : href;
+
+    if (isContactPage) {
+      setIsContactPage(false);
+      window.history.pushState(null, '', nextUrl);
+      window.requestAnimationFrame(() => {
+        window.setTimeout(() => scrollToHref(href, true), 30);
+      });
+    } else {
+      window.history.replaceState(null, '', nextUrl);
+      scrollToHref(href, false);
+    }
+  };
+
   return (
-    <div id="top" className="min-h-screen overflow-x-clip bg-[var(--canvas)] text-[var(--ink)]">
+    <div id="top" className="min-h-screen overflow-x-clip bg-[var(--canvas)] pt-[var(--header-height)] text-[var(--ink)]">
       <Header
         name={portfolio.profile.name}
         theme={theme}
         activeSection={activeSection}
+        activePage={isContactPage ? 'contact' : 'home'}
+        onNavigate={handleNavigate}
         onToggleTheme={handleToggleTheme}
       />
 
-      <main className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10 lg:px-12">
-        {/* Hero Section: Mobile executive priority (KPIs before architecture card); desktop 1024px+ exact single-screen fit */}
-        <section id="hero" className="page-section page-section-hero flex flex-col gap-5 py-8 sm:py-10 lg:justify-evenly lg:gap-0 lg:py-0">
+      <main
+        className={`mx-auto max-w-7xl px-4 sm:px-6 md:px-6 lg:px-12 ${
+          isContactPage ? 'flex min-h-[calc(100dvh-var(--header-height))] flex-col' : ''
+        }`}
+      >
+        {!isContactPage && (
+        <>
+        {/* Hero Section: Mobile executive priority; desktop 1024px+ exact single-screen fit */}
+        <section id="hero" className="page-section page-section-hero flex flex-col gap-4 py-7 sm:py-9 lg:justify-evenly lg:gap-0 lg:py-0">
           <p className="animate-hero-enter order-1 w-full text-left text-[12.5px] font-semibold leading-snug text-[var(--accent-text)] sm:text-base md:text-lg lg:order-none lg:py-0 lg:text-[1.08rem] xl:text-[1.15rem] lg:whitespace-nowrap">
             {(() => {
               const parts = portfolio.profile.roleLine.split(' · ');
@@ -373,21 +712,21 @@ export default function App() {
               <h1 className="animate-hero-enter animate-hero-delay-1 font-display text-[clamp(1.7rem,5.5vw,2.95rem)] font-bold leading-[1.08] tracking-tight text-[var(--ink)] lg:text-[clamp(1.85rem,3vw,2.95rem)] lg:leading-[1.07]">
                 {portfolio.profile.heroHeadline}
               </h1>
-              <p className="animate-hero-enter animate-hero-delay-2 max-w-2xl text-[14.5px] leading-relaxed text-[var(--ink-secondary)] md:text-[15px] xl:text-[17px]">
+              <p className="animate-hero-enter animate-hero-delay-2 max-w-2xl line-clamp-3 text-base leading-relaxed text-[var(--ink-secondary)] md:line-clamp-none md:text-[15px] xl:text-[17px]">
                 {portfolio.profile.heroLead}
               </p>
 
               <div className="animate-hero-enter animate-hero-delay-3 flex flex-nowrap items-center gap-2 sm:gap-3 md:gap-4">
                 <a
                   href="#projects"
-                  className="btn-primary group inline-flex h-9 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[12.5px] font-bold text-white whitespace-nowrap shrink-0 sm:h-auto sm:min-h-[44px] sm:gap-2 sm:rounded-lg sm:px-5 sm:py-2 sm:text-[15px] xl:min-h-[46px] xl:px-6 xl:py-2.5"
+                  className="btn-primary group inline-flex min-h-11 h-11 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-[12.5px] font-bold text-white whitespace-nowrap shrink-0 sm:h-auto sm:min-h-[44px] sm:gap-2 sm:rounded-lg sm:px-5 sm:py-2 sm:text-[15px] xl:min-h-[46px] xl:px-6 xl:py-2.5"
                 >
                   <span className="relative z-10">View Projects</span>
                   <ArrowRight className="relative z-10 h-3.5 w-3.5 stroke-[2.5] transition-transform duration-150 group-hover:translate-x-1 sm:h-4 sm:w-4" />
                 </a>
                 <a
                   href="#architecture"
-                  className="btn-secondary inline-flex h-9 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[12.5px] font-semibold whitespace-nowrap shrink-0 sm:h-auto sm:min-h-[44px] sm:gap-2 sm:rounded-lg sm:px-5 sm:py-2 sm:text-[15px] xl:min-h-[46px] xl:py-2.5"
+                  className="btn-secondary inline-flex min-h-11 h-11 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-[12.5px] font-semibold whitespace-nowrap shrink-0 sm:h-auto sm:min-h-[44px] sm:gap-2 sm:rounded-lg sm:px-5 sm:py-2 sm:text-[15px] xl:min-h-[46px] xl:py-2.5"
                 >
                   System Architecture
                   <ArrowUpRight className="h-3.5 w-3.5 text-[var(--accent-text)] stroke-[2.25] sm:h-4 sm:w-4" />
@@ -397,7 +736,7 @@ export default function App() {
               {/* Front-Page Direct Profile & Resume Hyperlinks */}
               <div
                 aria-label="Direct links"
-                className="animate-hero-enter animate-hero-delay-4 flex flex-nowrap items-center justify-between gap-2 text-[12.5px] font-medium text-[var(--ink-secondary)] sm:flex-wrap sm:justify-start sm:gap-x-5 sm:gap-y-1 sm:text-[14px] md:text-[15px] lg:gap-y-2 xl:gap-x-6"
+                className="animate-hero-enter animate-hero-delay-4 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[13px] font-medium text-[var(--ink-secondary)] sm:justify-start sm:gap-x-5 sm:text-[14px] md:text-[15px] lg:gap-y-2 xl:gap-x-6"
               >
                 <a
                   href={portfolio.profile.linkedinUrl}
@@ -476,8 +815,8 @@ export default function App() {
               </div>
             </div>
 
-            {/* Right Column: Subtle Animated Healthcare Data Pipeline Card (placed below KPIs on mobile/tablet) */}
-            <div className="animate-hero-enter animate-hero-delay-2 order-4 flex min-w-0 lg:order-none lg:col-span-5">
+            {/* Right Column: Subtle Animated Healthcare Data Pipeline Card (hidden on phone to avoid duplicating About flow) */}
+            <div className="animate-hero-enter animate-hero-delay-2 order-4 hidden min-w-0 md:flex lg:order-none lg:col-span-5">
               <div
                 onMouseEnter={() => setPipelinePaused(true)}
                 onMouseLeave={() => setPipelinePaused(false)}
@@ -542,8 +881,8 @@ export default function App() {
             </div>
           </div>
 
-          {/* Full-width 4-Column Real Metrics Row (2x2 directly after hero summary on mobile/tablet) */}
-          <div className="animate-hero-enter animate-hero-delay-4 order-3 mt-1 grid grid-cols-2 gap-x-5 gap-y-5 overflow-visible border-t border-[var(--line)] pt-5 pb-1 md:grid-cols-4 md:gap-x-10 lg:order-none lg:mt-0 lg:pb-0 lg:pt-5 xl:pt-6">
+          {/* Full-width 4-Column Real Metrics Row (2x2 on phone; 1x4 untruncated on iPad; unchanged on laptop) */}
+          <div className="animate-hero-enter animate-hero-delay-4 order-3 mt-1 grid grid-cols-2 gap-x-5 gap-y-4 overflow-visible border-t border-[var(--line)] pt-4 pb-1 md:grid-cols-4 md:gap-x-6 md:pt-5 lg:order-none lg:mt-0 lg:gap-x-10 lg:pb-0 lg:pt-5 xl:pt-6">
             {portfolio.metrics.map((metric) => (
               <div
                 key={metric.id}
@@ -552,10 +891,10 @@ export default function App() {
                 <p className="font-mono text-2xl font-medium leading-none tabular-nums text-[var(--ink)] md:text-[1.75rem] xl:text-[2rem]">
                   {metric.value}
                 </p>
-                <p className="mt-1.5 text-sm font-semibold leading-tight text-[var(--ink)] md:truncate xl:mt-2 xl:text-[15px]">
+                <p className="mt-1.5 text-sm font-semibold leading-tight text-[var(--ink)] lg:truncate xl:mt-2 xl:text-[15px]">
                   {metric.label}
                 </p>
-                <p className="mt-0.5 text-xs leading-tight text-[var(--ink-muted)] md:truncate xl:mt-1 xl:text-sm">
+                <p className="mt-0.5 text-xs leading-tight text-[var(--ink-muted)] lg:truncate xl:mt-1 xl:text-sm">
                   {metric.context}
                 </p>
               </div>
@@ -566,7 +905,7 @@ export default function App() {
         {/* 01. About & System Architecture */}
         <section
           id="about"
-          className="page-section page-section-about border-t border-[var(--line)] py-14 font-['Inter',system-ui,sans-serif] lg:py-3"
+          className="page-section page-section-about border-t border-[var(--line)] pt-5 pb-10 font-['Inter',system-ui,sans-serif] md:py-14 lg:py-3"
         >
           <Reveal>
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center lg:gap-10">
@@ -578,7 +917,7 @@ export default function App() {
                   {portfolio.profile.aboutHeading}
                 </h2>
 
-                {/* Impact Row: pill-shaped chips with icons */}
+                {/* Impact Row: 3 chips on phone, all 4 on iPad & laptop */}
                 <div className="mt-4 flex flex-wrap gap-2.5 2xl:mt-5">
                   <span className="inline-flex items-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--ink)] dark:text-zinc-100 xl:text-sm">
                     <TrendingDown className="h-4 w-4 shrink-0 text-[var(--accent-text)]" />
@@ -592,7 +931,7 @@ export default function App() {
                     <Cloud className="h-4 w-4 shrink-0 text-[var(--accent-text)]" />
                     Serverless on AWS
                   </span>
-                  <span className="inline-flex items-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--ink)] dark:text-zinc-100 xl:text-sm">
+                  <span className="hidden items-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--ink)] dark:text-zinc-100 md:inline-flex xl:text-sm">
                     <Sparkles className="h-4 w-4 shrink-0 text-[var(--accent-text)]" />
                     AI-assisted UI/UX
                   </span>
@@ -600,14 +939,26 @@ export default function App() {
               </div>
 
               <div className="space-y-3.5 lg:col-span-7 2xl:space-y-4">
-                {portfolio.profile.aboutParagraphs.map((paragraph) => (
+                {portfolio.profile.aboutParagraphs.map((paragraph, idx) => (
                   <p
                     key={paragraph}
-                    className="text-base leading-relaxed text-[var(--ink-secondary)] dark:text-zinc-200 lg:text-[15.5px] xl:text-base 2xl:text-[17px]"
+                    className={`text-base leading-relaxed text-[var(--ink-secondary)] dark:text-zinc-200 lg:text-[15.5px] xl:text-base 2xl:text-[17px] ${
+                      idx > 0 && !aboutExpanded ? 'line-clamp-3 md:line-clamp-none' : ''
+                    }`}
                   >
                     {paragraph.replace(/Athena Telehealth/gi, 'external telehealth')}
                   </p>
                 ))}
+                {portfolio.profile.aboutParagraphs.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setAboutExpanded((prev) => !prev)}
+                    aria-expanded={aboutExpanded}
+                    className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--accent-text)] hover:underline md:hidden"
+                  >
+                    {aboutExpanded ? 'Show less' : 'Read more'}
+                  </button>
+                )}
               </div>
             </div>
           </Reveal>
@@ -622,7 +973,7 @@ export default function App() {
         {/* 02. Experience */}
         <section
           id="experience"
-          className="page-section page-section-experience border-t border-[var(--line)] py-14 lg:py-2 xl:py-3"
+          className="page-section page-section-experience border-t border-[var(--line)] pt-5 pb-10 md:py-14 lg:py-2 xl:py-3"
         >
           <Reveal>
             <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -634,7 +985,7 @@ export default function App() {
                   Professional experience
                 </h2>
               </div>
-              <p className="max-w-md text-sm leading-relaxed text-[var(--ink-secondary)] dark:text-zinc-300 md:-translate-y-0.5 xl:text-[15px]">
+              <p className="max-w-md text-base leading-relaxed text-[var(--ink-secondary)] dark:text-zinc-300 md:-translate-y-0.5 md:text-sm xl:text-[15px]">
                 End-to-end ownership across EMR integrations, reporting automation, and L2 support.
               </p>
             </div>
@@ -642,56 +993,80 @@ export default function App() {
 
           <Reveal delayMs={80}>
             <div className="mt-4 divide-y divide-[var(--line)] border-t border-b border-[var(--line)] lg:mt-0">
-              {portfolio.experience.map((item) => (
-                <article
-                  key={item.id}
-                  className="grid grid-cols-1 gap-4 py-5 lg:grid-cols-12 lg:gap-6 lg:py-4 xl:gap-8 xl:py-5 2xl:py-6"
-                >
-                  <div className="lg:col-span-3">
-                    <p className="font-mono text-sm font-medium tabular-nums text-[var(--accent-text)] xl:text-[15px]">
-                      {item.period}
-                    </p>
-                    <p className="mt-1 text-base font-semibold text-[var(--ink)] xl:text-[17px]">
-                      {item.company}
-                    </p>
-                    <p className="mt-0.5 text-sm text-[var(--ink-muted)] dark:text-zinc-400">
-                      {item.location}
-                    </p>
+              {portfolio.experience.map((item) => {
+                const isExpExpanded = Boolean(expandedExperience[item.id]);
+                const hasMoreHighlights = item.highlights.length > 3;
 
-                    {item.stack.length > 0 && (
-                      <div className="mt-3 flex flex-wrap gap-1.5 xl:mt-3.5">
-                        {item.stack.map((tech) => (
-                          <span
-                            key={tech}
-                            className="rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 py-1 font-mono text-xs font-medium text-[var(--ink)] dark:text-zinc-200"
+                return (
+                  <article
+                    key={item.id}
+                    className="grid grid-cols-1 gap-4 py-5 lg:grid-cols-12 lg:gap-6 lg:py-4 xl:gap-8 xl:py-5 2xl:py-6"
+                  >
+                    <div className="lg:col-span-3">
+                      <p className="font-mono text-sm font-medium tabular-nums text-[var(--accent-text)] xl:text-[15px]">
+                        {item.period}
+                      </p>
+                      <p className="mt-1 text-base font-semibold text-[var(--ink)] xl:text-[17px]">
+                        {item.company}
+                      </p>
+                      <p className="mt-0.5 text-sm text-[var(--ink-muted)] dark:text-zinc-400">
+                        {item.location}
+                      </p>
+
+                      {item.stack.length > 0 && (
+                        <div className="no-scrollbar mt-3 flex flex-nowrap gap-1.5 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible md:pb-0 xl:mt-3.5">
+                          {item.stack.map((tech) => (
+                            <span
+                              key={tech}
+                              className="shrink-0 whitespace-nowrap rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 py-1 font-mono text-xs font-medium text-[var(--ink)] dark:text-zinc-200"
+                            >
+                              {tech}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="lg:col-span-9">
+                      <h3 className="font-display text-xl font-semibold leading-tight text-[var(--ink)] xl:text-[1.35rem] 2xl:text-2xl">
+                        {item.role}
+                      </h3>
+                      <p className="mt-1.5 max-w-4xl text-base leading-snug text-[var(--ink-secondary)] dark:text-zinc-200 md:text-sm xl:mt-2 xl:text-[15px] xl:leading-snug 2xl:text-base 2xl:leading-relaxed">
+                        {item.summary}
+                      </p>
+                      <ul className="mt-2.5 space-y-2 md:space-y-1.5 xl:mt-3 xl:space-y-2 2xl:mt-3.5 2xl:space-y-2.5">
+                        {item.highlights.map((highlight, idx) => (
+                          <li
+                            key={highlight}
+                            className={`relative pl-4 text-base leading-relaxed text-[var(--ink-secondary)] dark:text-zinc-200 md:text-sm md:leading-snug lg:text-[13.5px] xl:text-[14.5px] xl:leading-snug 2xl:text-[15.5px] 2xl:leading-relaxed before:content-[''] before:absolute before:left-0 before:top-[0.6rem] md:before:top-[0.48rem] before:h-1.5 before:w-1.5 before:rounded-full before:bg-[var(--accent-text)] ${
+                              idx >= 3 && !isExpExpanded ? 'hidden md:list-item' : ''
+                            }`}
                           >
-                            {tech}
-                          </span>
+                            {highlight}
+                          </li>
                         ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="lg:col-span-9">
-                    <h3 className="font-display text-xl font-semibold leading-tight text-[var(--ink)] xl:text-[1.35rem] 2xl:text-2xl">
-                      {item.role}
-                    </h3>
-                    <p className="mt-1.5 max-w-4xl text-sm leading-snug text-[var(--ink-secondary)] dark:text-zinc-200 xl:mt-2 xl:text-[15px] xl:leading-snug 2xl:text-base 2xl:leading-relaxed">
-                      {item.summary}
-                    </p>
-                    <ul className="mt-2.5 space-y-1.5 xl:mt-3 xl:space-y-2 2xl:mt-3.5 2xl:space-y-2.5">
-                      {item.highlights.map((highlight) => (
-                        <li
-                          key={highlight}
-                          className="relative pl-4 text-sm leading-snug text-[var(--ink-secondary)] dark:text-zinc-200 lg:text-[13.5px] xl:text-[14.5px] xl:leading-snug 2xl:text-[15.5px] 2xl:leading-relaxed before:content-[''] before:absolute before:left-0 before:top-[0.48rem] before:h-1.5 before:w-1.5 before:rounded-full before:bg-[var(--accent-text)]"
+                      </ul>
+                      {hasMoreHighlights && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedExperience((prev) => ({
+                              ...prev,
+                              [item.id]: !prev[item.id],
+                            }))
+                          }
+                          aria-expanded={isExpExpanded}
+                          className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--accent-text)] hover:underline md:hidden"
                         >
-                          {highlight}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </article>
-              ))}
+                          {isExpExpanded
+                            ? 'Show less'
+                            : `Show all (${item.highlights.length})`}
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           </Reveal>
         </section>
@@ -699,7 +1074,7 @@ export default function App() {
         {/* 03. Projects */}
         <section
           id="projects"
-          className="page-section page-section-projects border-t border-[var(--line)] py-14 lg:justify-start lg:gap-4 lg:pt-4 lg:pb-4 xl:gap-5 xl:pt-5 xl:pb-5 2xl:pt-6"
+          className="page-section page-section-projects border-t border-[var(--line)] pt-5 pb-10 md:py-14 lg:justify-start lg:gap-4 lg:pt-4 lg:pb-4 xl:gap-5 xl:pt-5 xl:pb-5 2xl:pt-6"
         >
           <Reveal crisp repeat>
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -712,29 +1087,83 @@ export default function App() {
                 </h2>
               </div>
 
-              <div
-                role="group"
-                aria-label="Filter projects by category"
-                className="flex flex-wrap items-center gap-1.5 self-start rounded-xl border border-[var(--line)] bg-[var(--surface)] p-1.5 lg:self-auto lg:-translate-y-0.5"
-              >
-                {PROJECT_FILTERS.map((filter) => {
-                  const active = activeFilter === filter;
-                  return (
-                    <button
-                      key={filter}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setActiveFilter(filter)}
-                      className={`min-h-11 rounded-lg px-4 py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 lg:min-h-[42px] lg:px-4 lg:py-2 xl:px-4.5 ${
-                        active
-                          ? 'bg-[var(--accent)] text-white shadow-sm'
-                          : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]'
-                      }`}
-                    >
-                      {filter}
-                    </button>
-                  );
-                })}
+              <div className="relative w-full overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)] p-1.5 md:w-auto md:overflow-visible md:self-start lg:self-auto lg:-translate-y-0.5">
+                {canScrollFiltersLeft && (
+                  <button
+                    type="button"
+                    aria-label="Scroll filters left"
+                    onClick={() => {
+                      filtersPausedUntilRef.current = performance.now() + 2800;
+                      projectFiltersRef.current?.scrollBy({ left: -160, behavior: 'smooth' });
+                    }}
+                    className="absolute inset-x-auto top-1.5 bottom-3.5 left-0 z-10 flex w-8 items-center justify-start bg-gradient-to-r from-[var(--surface)] via-[var(--surface)]/95 to-transparent pl-1 text-[var(--accent-text)] md:hidden"
+                  >
+                    <ChevronLeft className="h-4 w-4 shrink-0" />
+                  </button>
+                )}
+
+                <div
+                  ref={projectFiltersRef}
+                  role="group"
+                  aria-label="Filter projects by category"
+                  onScroll={syncFilterProgress}
+                  className="no-scrollbar flex flex-nowrap items-center gap-1 overflow-x-auto md:flex-wrap md:gap-1.5 md:overflow-visible"
+                >
+                  {PROJECT_FILTERS.map((filter) => {
+                    const active = activeFilter === filter;
+                    return (
+                      <button
+                        key={filter}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={(e) => {
+                          filtersPausedUntilRef.current = performance.now() + 3000;
+                          setActiveFilter(filter);
+                          if (window.innerWidth < 768) {
+                            e.currentTarget.scrollIntoView({
+                              behavior: 'smooth',
+                              inline: 'nearest',
+                              block: 'nearest',
+                            });
+                          }
+                        }}
+                        className={`inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap transition-colors sm:px-3.5 sm:text-sm md:min-h-11 md:px-4 md:text-sm lg:min-h-[42px] lg:px-4 lg:py-2 xl:px-4.5 ${
+                          active
+                            ? 'bg-[var(--accent)] text-white shadow-sm'
+                            : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]'
+                        }`}
+                      >
+                        {filter}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Sleek custom animated scroll progress bar (phone only; hides chunky OS arrows) */}
+                <div
+                  ref={filterTrackRef}
+                  aria-hidden="true"
+                  className="relative mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-[var(--surface-subtle)] md:hidden"
+                >
+                  <div
+                    ref={filterThumbRef}
+                    className="h-full w-2/3 rounded-full bg-[var(--accent-text)]/70 will-change-transform"
+                  />
+                </div>
+
+                {canScrollFiltersRight && (
+                  <button
+                    type="button"
+                    aria-label="Scroll filters right"
+                    onClick={() => {
+                      filtersPausedUntilRef.current = performance.now() + 2800;
+                      projectFiltersRef.current?.scrollBy({ left: 180, behavior: 'smooth' });
+                    }}
+                    className="absolute inset-x-auto top-1.5 bottom-3.5 right-0 z-10 flex w-8 items-center justify-end bg-gradient-to-l from-[var(--surface)] via-[var(--surface)]/95 to-transparent pr-1 text-[var(--accent-text)] md:hidden"
+                  >
+                    <ChevronRight className="h-4 w-4 shrink-0" />
+                  </button>
+                )}
               </div>
             </div>
           </Reveal>
@@ -745,6 +1174,7 @@ export default function App() {
                 projects={filteredProjects}
                 allProjectsCount={portfolio.projects.length}
                 activeFilter={activeFilter}
+                advanceRequest={projectAdvanceRequest}
                 onResetFilter={() => setActiveFilter('All')}
                 onOpenModal={setSelectedProject}
               />
@@ -755,7 +1185,7 @@ export default function App() {
         {/* 04. Skills */}
         <section
           id="skills"
-          className="page-section page-section-skills border-t border-[var(--line)] py-14 lg:py-2 xl:py-3"
+          className="page-section page-section-skills border-t border-[var(--line)] pt-5 pb-10 md:py-14 lg:py-2 xl:py-3"
         >
           <Reveal crisp repeat>
             <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -767,14 +1197,107 @@ export default function App() {
                   Technical skills &amp; tools
                 </h2>
               </div>
-              <p className="max-w-md text-sm leading-snug text-[var(--ink-secondary)] dark:text-zinc-300 md:text-right xl:text-[15px]">
+              <p className="max-w-md text-base leading-snug text-[var(--ink-secondary)] dark:text-zinc-300 md:text-right md:text-sm xl:text-[15px]">
                 Production stack across healthcare integrations, serverless AWS pipelines, and
                 relational databases.
               </p>
             </div>
           </Reveal>
 
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:mt-0 lg:grid-cols-5 lg:items-stretch xl:gap-4">
+          {/* Phone (<768px): Full-page skills view with category rows + domain highlights */}
+          <div className="my-auto flex flex-col gap-4 py-4 md:hidden">
+            <div className="divide-y divide-[var(--line)] rounded-xl border border-[var(--line)] bg-[var(--surface)]">
+              {portfolio.skills.map((group) => {
+                const shortLabels: Record<string, string> = {
+                  'sk-languages': 'Languages',
+                  'sk-backend': 'Backend',
+                  'sk-cloud': 'Cloud',
+                  'sk-databases': 'Databases',
+                  'sk-tools': 'Tools',
+                };
+                return (
+                  <div key={group.id} className="flex items-start gap-3 px-4 py-3.5">
+                    <p className="w-[82px] shrink-0 pt-1 text-xs font-semibold uppercase tracking-wide text-[var(--accent-text)]">
+                      {shortLabels[group.id] ?? group.title}
+                    </p>
+                    <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+                      {group.items.map((skill) => (
+                        <span
+                          key={skill}
+                          className="rounded-md border border-[var(--line)] bg-[var(--canvas)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] dark:text-zinc-100"
+                        >
+                          {skill}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="divide-y divide-[var(--line)] rounded-xl border border-[var(--line)] bg-[var(--surface)]">
+              <div className="px-4 py-3">
+                <p className="font-mono text-xs font-semibold text-[var(--accent-text)]">
+                  EMR &amp; Clinical Data
+                </p>
+                <p className="mt-1 text-sm leading-snug text-[var(--ink-secondary)] dark:text-zinc-300">
+                  Athena, Cerner, ModMed, UrgentIQ · HL7 / SIU / ADT feeds
+                </p>
+              </div>
+              <div className="px-4 py-3">
+                <p className="font-mono text-xs font-semibold text-[var(--accent-text)]">
+                  Scheduling &amp; Sync
+                </p>
+                <p className="mt-1 text-sm leading-snug text-[var(--ink-secondary)] dark:text-zinc-300">
+                  Reserve with Google, Microsoft Graph API, Outlook sync
+                </p>
+              </div>
+              <div className="px-4 py-3">
+                <p className="font-mono text-xs font-semibold text-[var(--accent-text)]">
+                  Reliability &amp; Support
+                </p>
+                <p className="mt-1 text-sm leading-snug text-[var(--ink-secondary)] dark:text-zinc-300">
+                  L2 SQL diagnostics, CloudWatch monitoring, Node.js automation
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* iPad (768–1023px): 2 columns of compact rows */}
+          <div className="mt-5 hidden grid-cols-2 gap-4 md:grid lg:hidden">
+            {portfolio.skills.map((group, index) => (
+              <div
+                key={group.id}
+                className={`flex flex-col gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 ${
+                  index === portfolio.skills.length - 1 && portfolio.skills.length % 2 === 1
+                    ? 'md:col-span-2'
+                    : ''
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-display text-base font-semibold text-[var(--ink)]">
+                    {group.title}
+                  </h3>
+                  <span className="font-mono text-xs tabular-nums text-[var(--ink-muted)] dark:text-zinc-400">
+                    {group.items.length} skills
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {group.items.map((skill) => (
+                    <span
+                      key={skill}
+                      className="rounded-md border border-[var(--line)] bg-[var(--canvas)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] dark:text-zinc-100"
+                    >
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Laptop (1024px+): Exact original 5-column cards */}
+          <div className="mt-5 hidden lg:mt-0 lg:grid lg:grid-cols-5 lg:items-stretch xl:gap-4">
             {portfolio.skills.map((group, index) => {
               const domainTags: Record<string, string[]> = {
                 'sk-languages': ['Web & Scripting', 'Queries'],
@@ -871,7 +1394,7 @@ export default function App() {
           </div>
 
           <Reveal delayMs={300} crisp repeat>
-            <div className="mt-4 grid grid-cols-1 gap-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-5 py-3.5 md:grid-cols-3 md:gap-8 md:px-6 lg:mt-0 xl:py-4">
+            <div className="mt-4 hidden gap-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-5 py-3.5 md:grid md:grid-cols-2 md:gap-6 md:px-6 lg:mt-0 lg:grid-cols-3 lg:gap-8 xl:py-4">
               <div>
                 <p className="font-mono text-sm font-semibold text-[var(--accent-text)]">
                   EMR &amp; Clinical Data
@@ -880,7 +1403,7 @@ export default function App() {
                   Athena, Cerner, ModMed, UrgentIQ · HL7 / SIU / ADT feeds
                 </p>
               </div>
-              <div className="border-t border-[var(--line)] pt-3 md:border-t-0 md:border-l md:pl-8 md:pt-0">
+              <div className="border-t border-[var(--line)] pt-3 md:border-t-0 md:border-l md:pl-6 md:pt-0 lg:pl-8">
                 <p className="font-mono text-sm font-semibold text-[var(--accent-text)]">
                   Scheduling &amp; Sync
                 </p>
@@ -888,7 +1411,7 @@ export default function App() {
                   Reserve with Google, Microsoft Graph API, Outlook sync
                 </p>
               </div>
-              <div className="border-t border-[var(--line)] pt-3 md:border-t-0 md:border-l md:pl-8 md:pt-0">
+              <div className="border-t border-[var(--line)] pt-3 md:col-span-2 lg:col-span-1 lg:border-t-0 lg:border-l lg:pl-8 lg:pt-0">
                 <p className="font-mono text-sm font-semibold text-[var(--accent-text)]">
                   Reliability &amp; Support
                 </p>
@@ -903,7 +1426,7 @@ export default function App() {
         {/* 05. Appreciation */}
         <section
           id="appreciation"
-          className="page-section page-section-appreciation border-t border-[var(--line)] py-14 lg:py-2 xl:py-3"
+          className="page-section page-section-appreciation border-t border-[var(--line)] pt-5 pb-10 md:py-14 lg:py-2 xl:py-3"
         >
           <Reveal crisp repeat>
             <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -915,57 +1438,76 @@ export default function App() {
                   Recognition from leadership &amp; teammates
                 </h2>
               </div>
-              <p className="max-w-md text-sm leading-snug text-[var(--ink-secondary)] dark:text-zinc-300 md:text-right xl:text-base">
+              <p className="max-w-md text-base leading-snug text-[var(--ink-secondary)] dark:text-zinc-300 md:text-right md:text-sm xl:text-base">
                 Direct recognition across executive leadership, product ownership, and L1 client
                 support.
               </p>
             </div>
           </Reveal>
 
-          <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-3 lg:mt-0 xl:gap-6">
-            {portfolio.appreciations.map((item, index) => {
-              const recognitionTags = [
-                '75% reporting continuity · 1-week ramp',
-                'Daily & weekend inventory uploads · 2+ months',
-                '700+ line custom retention script',
-              ];
-              return (
-                <Reveal key={item.id} delayMs={index * 60} crisp repeat className="h-full">
-                  <article className="flex h-full flex-col justify-between rounded-xl border border-[var(--line)] bg-[var(--surface)] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--line-strong)] xl:p-6">
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="font-mono text-[13px] font-semibold text-[var(--accent-text)] xl:text-sm">
-                          0{index + 1} · {item.context}
+          {/* Phone (<768px): Accordion anchored directly under heading with no gap when collapsed */}
+          <div className="mt-5 md:hidden">
+            <AppreciationShowcase items={portfolio.appreciations} />
+          </div>
+
+          {/* iPad & Laptop (>=768px): Unchanged grid layout */}
+          <div className="hidden md:block">
+            <div className="mt-5 grid grid-cols-2 gap-5 lg:mt-0 lg:grid-cols-3 xl:gap-6">
+              {portfolio.appreciations.map((item, index) => {
+                const recognitionTags = [
+                  '75% reporting continuity · 1-week ramp',
+                  'Daily & weekend inventory uploads · 2+ months',
+                  '700+ line custom retention script',
+                ];
+                return (
+                  <Reveal
+                    key={item.id}
+                    delayMs={index * 60}
+                    crisp
+                    repeat
+                    className={`h-full ${
+                      index === portfolio.appreciations.length - 1 &&
+                      portfolio.appreciations.length % 2 === 1
+                        ? 'md:col-span-2 lg:col-span-1'
+                        : ''
+                    }`}
+                  >
+                    <article className="flex h-full flex-col justify-between rounded-xl border border-[var(--line)] bg-[var(--surface)] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--line-strong)] xl:p-6">
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-mono text-[13px] font-semibold text-[var(--accent-text)] xl:text-sm">
+                            0{index + 1} · {item.context}
+                          </p>
+                          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]">
+                            <Award className="h-4 w-4" />
+                          </span>
+                        </div>
+                        <h3 className="mt-2.5 font-display text-xl font-semibold leading-snug text-[var(--ink)] xl:text-[1.35rem]">
+                          {item.title}
+                        </h3>
+                        <p className="mt-2.5 text-[15px] leading-relaxed text-[var(--ink-secondary)] dark:text-zinc-200 xl:text-base">
+                          “{item.quote}”
                         </p>
-                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]">
-                          <Award className="h-4 w-4" />
-                        </span>
                       </div>
-                      <h3 className="mt-2.5 font-display text-xl font-semibold leading-snug text-[var(--ink)] xl:text-[1.35rem]">
-                        {item.title}
-                      </h3>
-                      <p className="mt-2.5 text-[15px] leading-relaxed text-[var(--ink-secondary)] dark:text-zinc-200 xl:text-base">
-                        “{item.quote}”
-                      </p>
-                    </div>
-                    <footer className="mt-5 border-t border-[var(--line)] pt-3.5">
-                      <p className="text-[15px] font-semibold text-[var(--ink)]">
-                        {item.recognizedBy}
-                      </p>
-                      {recognitionTags[index] && (
-                        <p className="mt-1 font-mono text-[13px] text-[var(--ink-muted)] dark:text-zinc-400">
-                          {recognitionTags[index]}
+                      <footer className="mt-5 border-t border-[var(--line)] pt-3.5">
+                        <p className="text-[15px] font-semibold text-[var(--ink)]">
+                          {item.recognizedBy}
                         </p>
-                      )}
-                    </footer>
-                  </article>
-                </Reveal>
-              );
-            })}
+                        {recognitionTags[index] && (
+                          <p className="mt-1 font-mono text-[13px] text-[var(--ink-muted)] dark:text-zinc-400">
+                            {recognitionTags[index]}
+                          </p>
+                        )}
+                      </footer>
+                    </article>
+                  </Reveal>
+                );
+              })}
+            </div>
           </div>
 
           <Reveal delayMs={180} crisp repeat>
-            <div className="mt-5 grid grid-cols-1 gap-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-5 py-4 md:grid-cols-3 md:gap-8 md:px-6 lg:mt-0">
+            <div className="mt-5 hidden gap-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-5 py-4 md:grid md:grid-cols-2 md:gap-6 md:px-6 lg:mt-0 lg:grid-cols-3 lg:gap-8">
               <div>
                 <p className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent-text)] xl:text-[1.7rem]">
                   75%
@@ -977,7 +1519,7 @@ export default function App() {
                   Reverse-engineered undocumented SQL logic after a teammate departure.
                 </p>
               </div>
-              <div className="border-t border-[var(--line)] pt-3 md:border-t-0 md:border-l md:pl-8 md:pt-0">
+              <div className="border-t border-[var(--line)] pt-3 md:border-t-0 md:border-l md:pl-6 md:pt-0 lg:pl-8">
                 <p className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent-text)] xl:text-[1.7rem]">
                   60+ Days
                 </p>
@@ -988,7 +1530,7 @@ export default function App() {
                   Uploaded inventory feeds every day, weekends included, through Google review.
                 </p>
               </div>
-              <div className="border-t border-[var(--line)] pt-3 md:border-t-0 md:border-l md:pl-8 md:pt-0">
+              <div className="border-t border-[var(--line)] pt-3 md:col-span-2 lg:col-span-1 lg:border-t-0 lg:border-l lg:pl-8 lg:pt-0">
                 <p className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent-text)] xl:text-[1.7rem]">
                   700+ Lines
                 </p>
@@ -1006,7 +1548,7 @@ export default function App() {
         {/* 06. Education & Certifications */}
         <section
           id="education"
-          className="page-section page-section-education border-t border-[var(--line)] py-14 lg:py-2 xl:py-3"
+          className="page-section page-section-education border-t border-[var(--line)] pt-5 pb-10 md:py-14 lg:py-2 xl:py-3"
         >
           <Reveal crisp repeat>
             <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -1018,14 +1560,83 @@ export default function App() {
                   Education &amp; certifications
                 </h2>
               </div>
-              <p className="max-w-md text-sm leading-snug text-[var(--ink-secondary)] dark:text-zinc-300 md:text-right xl:text-base">
+              <p className="max-w-md text-base leading-snug text-[var(--ink-secondary)] dark:text-zinc-300 md:text-right md:text-sm xl:text-base">
                 Computer applications degrees paired with full-stack Java and responsive frontend
                 engineering credentials.
               </p>
             </div>
           </Reveal>
 
-          <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2 lg:mt-0 xl:gap-6">
+          {/* Phone (<768px): Degrees and certifications with clean breathing room */}
+          <div className="mt-5 flex flex-col gap-5 md:hidden">
+            <div className="divide-y divide-[var(--line)] rounded-xl border border-[var(--line)] bg-[var(--surface)]">
+              {portfolio.education.map((entry) => (
+                <div key={entry.id} className="flex items-start justify-between gap-3 px-4 py-4">
+                  <div className="min-w-0">
+                    <p className="font-display text-base font-semibold leading-snug text-[var(--ink)]">
+                      {entry.degree}
+                    </p>
+                    <p className="mt-1 text-sm leading-snug text-[var(--ink-secondary)] dark:text-zinc-300">
+                      {entry.institution}
+                    </p>
+                  </div>
+                  <p className="shrink-0 whitespace-nowrap pt-0.5 font-mono text-xs font-semibold tabular-nums text-[var(--accent-text)]">
+                    {entry.period}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div>
+              <div className="mb-2.5 flex items-center justify-between gap-3">
+                <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">
+                  Certifications &amp; Training
+                </h3>
+                <span className="font-mono text-xs tabular-nums text-[var(--ink-muted)] dark:text-zinc-400">
+                  {portfolio.certifications.length} credentials
+                </span>
+              </div>
+              <div className="divide-y divide-[var(--line)] rounded-xl border border-[var(--line)] bg-[var(--surface)]">
+                {portfolio.certifications.map((cert) => {
+                  const hasLink = Boolean(cert.url && cert.url.trim().length > 0);
+                  const rowContent = (
+                    <>
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <BadgeCheck className="h-4 w-4 shrink-0 text-[var(--accent-text)]" />
+                        <span className="truncate font-display text-base font-medium text-[var(--ink)]">
+                          {cert.title}
+                        </span>
+                      </div>
+                      {hasLink && (
+                        <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--ink-muted)]" />
+                      )}
+                    </>
+                  );
+                  return hasLink ? (
+                    <a
+                      key={cert.id}
+                      href={cert.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex min-h-12 items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-[var(--surface-subtle)]"
+                    >
+                      {rowContent}
+                    </a>
+                  ) : (
+                    <div
+                      key={cert.id}
+                      className="flex min-h-12 items-center justify-between gap-3 px-4 py-3.5"
+                    >
+                      {rowContent}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* iPad & Laptop (>=768px): Full 2-column degree cards */}
+          <div className="mt-5 hidden grid-cols-1 gap-5 md:grid md:grid-cols-2 lg:mt-0 xl:gap-6">
             {portfolio.education.map((entry, index) => {
               const focusTags =
                 index === 0
@@ -1066,9 +1677,9 @@ export default function App() {
             })}
           </div>
 
-          <div className="mt-5 lg:mt-0">
+          <div className="mt-5 hidden md:block lg:mt-0">
             <Reveal delayMs={120} crisp repeat>
-              <div className="mb-3 flex items-center justify-between gap-3">
+              <div className="mb-2.5 flex items-center justify-between gap-3 md:mb-3">
                 <h3 className="font-mono text-sm font-semibold uppercase tracking-wider text-[var(--accent-text)]">
                   Certifications &amp; Training
                 </h3>
@@ -1078,7 +1689,8 @@ export default function App() {
               </div>
             </Reveal>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:gap-6">
+            {/* iPad & Laptop (>=768px): Full certification cards */}
+            <div className="hidden grid-cols-2 gap-4 md:grid xl:gap-6">
               {portfolio.certifications.map((cert, index) => {
                 const hasLink = Boolean(cert.url && cert.url.trim().length > 0);
                 const fallbackDetails =
@@ -1143,7 +1755,7 @@ export default function App() {
           </div>
 
           <Reveal delayMs={300} crisp repeat>
-            <div className="mt-5 grid grid-cols-1 gap-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-5 py-3.5 md:grid-cols-3 md:gap-8 md:px-6 lg:mt-0 xl:py-4">
+            <div className="mt-5 hidden gap-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-5 py-3.5 md:grid md:grid-cols-2 md:gap-6 md:px-6 lg:mt-0 lg:grid-cols-3 lg:gap-8 xl:py-4">
               <div>
                 <p className="font-mono text-base font-semibold text-[var(--accent-text)]">
                   5 Years Academic Study
@@ -1152,7 +1764,7 @@ export default function App() {
                   BCA + MCA coursework across algorithms, DBMS, and software engineering.
                 </p>
               </div>
-              <div className="border-t border-[var(--line)] pt-3 md:border-t-0 md:border-l md:pl-8 md:pt-0">
+              <div className="border-t border-[var(--line)] pt-3 md:border-t-0 md:border-l md:pl-6 md:pt-0 lg:pl-8">
                 <p className="font-mono text-base font-semibold text-[var(--accent-text)]">
                   Full-Stack Engineering
                 </p>
@@ -1160,7 +1772,7 @@ export default function App() {
                   Java Spring Boot, Node.js APIs, and relational MySQL schema design.
                 </p>
               </div>
-              <div className="border-t border-[var(--line)] pt-3 md:border-t-0 md:border-l md:pl-8 md:pt-0">
+              <div className="border-t border-[var(--line)] pt-3 md:col-span-2 lg:col-span-1 lg:border-t-0 lg:border-l lg:pl-8 lg:pt-0">
                 <p className="font-mono text-base font-semibold text-[var(--accent-text)]">
                   Responsive UI Craft
                 </p>
@@ -1172,36 +1784,264 @@ export default function App() {
           </Reveal>
         </section>
 
-        {/* 07. Contact (with quiet footer docked inside the final viewport page) */}
+        {/* Compact closing footer on main portfolio page linking to standalone Contact page */}
+        <footer className="border-t border-[var(--line)] bg-[var(--canvas)] py-6 pb-[max(5rem,calc(env(safe-area-inset-bottom)+4rem))] lg:py-5 lg:pb-5">
+          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="text-sm text-[var(--ink-muted)] dark:text-zinc-400">
+              <p className="font-medium text-[var(--ink)]">
+                {portfolio.profile.name} · Backend Developer
+              </p>
+              <p className="mt-0.5">© {new Date().getFullYear()} {portfolio.profile.name}</p>
+            </div>
+            <a
+              href="#contact"
+              onClick={(e) => {
+                e.preventDefault();
+                handleNavigate('#contact');
+              }}
+              className="btn-primary inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold text-white whitespace-nowrap"
+            >
+              <span>Get in touch</span>
+              <ArrowRight className="h-4 w-4 shrink-0" />
+            </a>
+          </div>
+        </footer>
+        </>
+        )}
+
+        {/* Standalone Contact Page (#contact) — enriched compact layout on phone & iPad (<1024px); original 12-col layout on laptop (1024px+) */}
+        {isContactPage && (
         <section
           id="contact"
-          className="page-section page-section-contact border-t border-[var(--line)] pt-14 pb-0 lg:justify-between lg:pt-3 xl:pt-4"
+          className="page-section page-section-contact animate-panel-fade flex flex-1 flex-col pt-4 pb-8 md:pt-6 md:pb-10 lg:justify-between lg:pt-3 lg:pb-0 xl:pt-4"
         >
-          <div className="flex flex-1 flex-col justify-between gap-4 pb-6 lg:gap-4 lg:pb-3 xl:gap-5 xl:pb-4">
-            <Reveal crisp repeat>
-              <div>
-                <p className="font-mono text-sm font-semibold tabular-nums text-[var(--accent-text)] 2xl:text-[15px]">
-                  07. Contact
-                </p>
-                <h2 className="mt-1 font-display text-3xl font-semibold leading-tight tracking-tight text-[var(--ink)] lg:text-[1.85rem] xl:text-[2.1rem]">
-                  Get in touch
-                </h2>
+          {/* Phone & iPad enriched Contact (<1024px) */}
+          <div className="flex flex-1 flex-col gap-4 lg:hidden">
+            <button
+              type="button"
+              onClick={() => handleNavigate('#top')}
+              className="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-lg text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--accent-text)] dark:text-zinc-300"
+            >
+              <ArrowLeft className="h-4 w-4 shrink-0" />
+              <span>Back to portfolio</span>
+            </button>
+
+            {/* 1. Heading block + 2-line intro */}
+            <div className="max-w-xl">
+              <p className="font-mono text-sm font-semibold tabular-nums text-[var(--accent-text)]">
+                07. Contact
+              </p>
+              <h1 className="mt-1 font-display text-3xl font-semibold leading-tight tracking-tight text-[var(--ink)] md:text-4xl">
+                Get in touch
+              </h1>
+              <p className="mt-2.5 text-base leading-relaxed text-[var(--ink-secondary)] dark:text-zinc-300">
+                Happy to connect about backend architecture, healthcare EMR integrations and serverless automation.
+              </p>
+            </div>
+
+            {/* 2. Main card with subtle blue accent glow */}
+            <Reveal delayMs={60} crisp repeat>
+              <div className="relative">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -inset-1 rounded-2xl bg-[var(--accent)]/15 blur-xl dark:bg-[#3B82F6]/20"
+                />
+                <div className="relative rounded-2xl border border-[var(--accent-border)] bg-[var(--surface)] p-5 md:p-6">
+                  {(() => {
+                    const encodedEmail = encodeURIComponent(portfolio.profile.email);
+                    const gmailWebComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodedEmail}`;
+                    const isAndroid =
+                      typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
+                    const emailMeHref = isAndroid
+                      ? `intent:${portfolio.profile.email}#Intent;scheme=mailto;package=com.google.android.gm;S.browser_fallback_url=${encodeURIComponent(gmailWebComposeUrl)};end`
+                      : gmailWebComposeUrl;
+
+                    return (
+                      <a
+                        href={emailMeHref}
+                        target={isAndroid ? undefined : '_blank'}
+                        rel={isAndroid ? undefined : 'noreferrer'}
+                        className="btn-primary flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-xl px-5 text-base font-semibold text-white"
+                      >
+                        <Mail className="h-5 w-5 shrink-0" />
+                        <span>Email me</span>
+                      </a>
+                    );
+                  })()}
+
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-4">
+                    <span className="min-w-0 font-mono text-base font-medium break-all text-[var(--ink)] dark:text-zinc-100">
+                      {portfolio.profile.email}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopyEmail}
+                      className="btn-secondary inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-base font-medium whitespace-nowrap"
+                    >
+                      {copiedEmail ? (
+                        <>
+                          <Check className="h-4 w-4 text-[var(--accent-text)]" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-4 w-4" />
+                          Copy
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <p
+                    aria-live="polite"
+                    className={`mt-2 text-sm font-medium text-[var(--accent-text)] transition-opacity ${
+                      copiedEmail ? 'opacity-100' : 'sr-only opacity-0'
+                    }`}
+                  >
+                    {copiedEmail ? 'Email address copied to clipboard.' : ''}
+                  </p>
+                </div>
               </div>
             </Reveal>
 
+            {/* 3. Large tappable tiles (2x2 on phone, 4-col row on iPad) */}
+            <Reveal delayMs={110} crisp repeat>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+                {portfolio.profile.linkedinUrl?.trim() && (
+                  <a
+                    href={portfolio.profile.linkedinUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex min-h-[68px] flex-col justify-between gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--surface-subtle)]"
+                  >
+                    <LinkedInIcon className="h-5 w-5 shrink-0" />
+                    <div>
+                      <p className="text-base font-semibold leading-tight text-[var(--ink)]">
+                        LinkedIn
+                      </p>
+                      <p className="mt-0.5 text-sm text-[var(--ink-muted)] dark:text-zinc-400">
+                        Connect
+                      </p>
+                    </div>
+                  </a>
+                )}
+
+                {portfolio.profile.githubUrl?.trim() && (
+                  <a
+                    href={portfolio.profile.githubUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex min-h-[68px] flex-col justify-between gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--surface-subtle)]"
+                  >
+                    <GitHubBadgeIcon className="h-5 w-5 shrink-0" />
+                    <div>
+                      <p className="text-base font-semibold leading-tight text-[var(--ink)]">
+                        GitHub
+                      </p>
+                      <p className="mt-0.5 text-sm text-[var(--ink-muted)] dark:text-zinc-400">
+                        Code
+                      </p>
+                    </div>
+                  </a>
+                )}
+
+                {portfolio.profile.resumeUrl?.trim() ? (
+                  <a
+                    href={portfolio.profile.resumeUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex min-h-[68px] flex-col justify-between gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--surface-subtle)]"
+                  >
+                    <ResumeBadgeIcon className="h-5 w-5 shrink-0" />
+                    <div>
+                      <p className="text-base font-semibold leading-tight text-[var(--ink)]">
+                        Resume
+                      </p>
+                      <p className="mt-0.5 text-sm text-[var(--ink-muted)] dark:text-zinc-400">
+                        Download
+                      </p>
+                    </div>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setResumeOpen(true)}
+                    className="flex min-h-[68px] flex-col items-start justify-between gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 text-left transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--surface-subtle)]"
+                  >
+                    <ResumeBadgeIcon className="h-5 w-5 shrink-0" />
+                    <div>
+                      <p className="text-base font-semibold leading-tight text-[var(--ink)]">
+                        Resume
+                      </p>
+                      <p className="mt-0.5 text-sm text-[var(--ink-muted)] dark:text-zinc-400">
+                        Download
+                      </p>
+                    </div>
+                  </button>
+                )}
+
+                {portfolio.profile.location?.trim() && (
+                  <div className="flex min-h-[68px] flex-col justify-between gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] bg-[var(--accent-soft)] text-[var(--accent-text)]">
+                      <MapPin className="h-3.5 w-3.5" />
+                    </span>
+                    <div>
+                      <p className="text-base font-semibold leading-tight text-[var(--ink)]">
+                        {portfolio.profile.location.split('·')[0].trim()}
+                      </p>
+                      <p className="mt-0.5 text-sm text-[var(--ink-muted)] dark:text-zinc-400">
+                        Location
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </Reveal>
+
+            {/* 5. Compact single-line footer (no Scroll to top button) */}
+            <footer className="mt-4 border-t border-[var(--line)] pt-5">
+              <p className="text-base text-[var(--ink-muted)] dark:text-zinc-400">
+                <span className="font-medium text-[var(--ink)]">
+                  Sridhar K · Backend Developer
+                </span>{' '}
+                · © {new Date().getFullYear()}
+              </p>
+            </footer>
+          </div>
+
+          {/* Laptop Contact (1024px+ — original 12-col layout preserved on standalone page) */}
+          <div className="hidden flex-1 flex-col justify-between gap-4 pb-3 lg:flex xl:gap-5 xl:pb-4">
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('#top')}
+                  className="mb-1.5 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--accent-text)] dark:text-zinc-300"
+                >
+                  <ArrowLeft className="h-4 w-4 shrink-0" />
+                  <span>Back to portfolio</span>
+                </button>
+                <p className="font-mono text-sm font-semibold tabular-nums text-[var(--accent-text)] 2xl:text-[15px]">
+                  07. Contact
+                </p>
+                <h1 className="mt-1 font-display text-3xl font-semibold leading-tight tracking-tight text-[var(--ink)] lg:text-[1.85rem] xl:text-[2.1rem]">
+                  Get in touch
+                </h1>
+              </div>
+            </div>
+
             <Reveal delayMs={80} crisp repeat className="flex flex-1 flex-col">
-              <div className="mt-4 grid flex-1 grid-cols-1 gap-5 lg:mt-0 lg:grid-cols-12 lg:items-stretch lg:gap-7">
-                <div className="flex flex-col justify-between gap-4 lg:col-span-5">
+              <div className="grid flex-1 grid-cols-12 items-stretch gap-7">
+                <div className="col-span-5 flex flex-col justify-between gap-4">
                   <div className="flex flex-1 flex-col justify-center rounded-xl border border-[var(--line)] bg-[var(--surface)] p-5 xl:p-7">
                     <p className="font-mono text-sm font-semibold uppercase tracking-wider text-[var(--accent-text)]">
                       Let&apos;s Connect
                     </p>
-                    <p className="mt-3 text-base leading-relaxed text-[var(--ink)] dark:text-zinc-100 lg:text-[17px] xl:text-[19px] xl:leading-relaxed">
+                    <p className="mt-3 text-[17px] leading-relaxed text-[var(--ink)] dark:text-zinc-100 xl:text-[19px] xl:leading-relaxed">
                       {portfolio.profile.availabilityNote}
                     </p>
                   </div>
 
-                  <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-5 xl:p-6 space-y-4">
+                  <div className="space-y-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-5 xl:p-6">
                     <div className="flex items-center justify-between gap-2">
                       <p className="font-mono text-sm font-semibold uppercase tracking-wider text-[var(--accent-text)]">
                         Direct Channels
@@ -1214,7 +2054,7 @@ export default function App() {
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <a
                         href={`mailto:${portfolio.profile.email}`}
-                        className="inline-flex min-h-11 items-center gap-2.5 text-[15px] font-semibold text-[var(--ink)] hover:text-[var(--accent-text)] transition-colors break-all lg:min-h-0 xl:text-base"
+                        className="inline-flex items-center gap-2.5 text-[15px] font-semibold text-[var(--ink)] transition-colors break-all hover:text-[var(--accent-text)] xl:text-base"
                       >
                         <EmailBadgeIcon className="h-5 w-5 shrink-0" />
                         {portfolio.profile.email}
@@ -1222,7 +2062,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={handleCopyEmail}
-                        className="btn-secondary inline-flex min-h-11 items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-medium whitespace-nowrap shrink-0 lg:min-h-[38px] lg:py-1.5"
+                        className="btn-secondary inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg px-4 py-1.5 text-[13px] font-medium whitespace-nowrap"
                       >
                         {copiedEmail ? (
                           <>
@@ -1243,7 +2083,7 @@ export default function App() {
                         href={portfolio.profile.linkedinUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--canvas)] px-3 py-2 font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--ink)] whitespace-nowrap lg:min-h-[42px]"
+                        className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--canvas)] px-3 py-2 font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--ink)] whitespace-nowrap"
                       >
                         <LinkedInIcon className="h-4 w-4 shrink-0" />
                         LinkedIn
@@ -1252,7 +2092,7 @@ export default function App() {
                         href={portfolio.profile.githubUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--canvas)] px-3 py-2 font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--ink)] whitespace-nowrap lg:min-h-[42px]"
+                        className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--canvas)] px-3 py-2 font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--ink)] whitespace-nowrap"
                       >
                         <GitHubBadgeIcon className="h-4 w-4 shrink-0" />
                         GitHub
@@ -1260,7 +2100,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setResumeOpen(true)}
-                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--canvas)] px-3 py-2 font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--ink)] whitespace-nowrap lg:min-h-[42px]"
+                        className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg border border-[var(--line)] bg-[var(--canvas)] px-3 py-2 font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--ink)] whitespace-nowrap"
                       >
                         <FileText className="h-4 w-4 shrink-0 text-[var(--accent-text)]" />
                         Resume
@@ -1269,11 +2109,11 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="flex flex-col lg:col-span-7">
+                <div className="col-span-7 flex flex-col">
                   <form
                     onSubmit={handleContactSubmit}
                     noValidate
-                    className="flex flex-1 flex-col justify-between gap-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-5 md:p-6 xl:p-7"
+                    className="flex flex-1 flex-col justify-between gap-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-6 xl:p-7"
                   >
                     <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] pb-3">
                       <h3 className="font-display text-lg font-semibold text-[var(--ink)] xl:text-xl">
@@ -1296,7 +2136,7 @@ export default function App() {
                         type="text"
                         value={senderName}
                         onChange={(e) => setSenderName(e.target.value)}
-                        placeholder="Alex Nair"
+                        placeholder="Your name"
                         className="min-h-[46px] w-full rounded-md border border-[var(--line-strong)] bg-[var(--canvas)] px-4 py-2.5 text-[15px] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--accent)] focus:outline-none"
                       />
                     </div>
@@ -1380,9 +2220,9 @@ export default function App() {
             </Reveal>
           </div>
 
-          {/* Quiet Footer docked at bottom of final Contact page */}
-          <footer className="border-t border-[var(--line)] bg-[var(--canvas)]">
-            <div className="flex flex-col gap-3 py-3.5 md:flex-row md:items-center md:justify-between xl:py-4">
+          {/* Quiet Footer docked at bottom of final Contact page (laptop 1024px+ unchanged) */}
+          <footer className="hidden border-t border-[var(--line)] bg-[var(--canvas)] lg:block">
+            <div className="flex flex-row items-center justify-between gap-3 py-3.5 xl:py-4">
               <div className="text-[13px] text-[var(--ink-muted)]">
                 <p className="font-medium text-[var(--ink)]">
                   {portfolio.profile.name} · Backend Developer &amp; L2 Support
@@ -1393,34 +2233,35 @@ export default function App() {
               </div>
 
               <div className="flex flex-wrap items-center gap-3 text-[13px]">
-                <a
-                  href="#top"
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft-strong)] px-4 py-2 text-[13px] font-semibold text-[var(--accent-text)] transition-all hover:-translate-y-0.5 hover:bg-[var(--accent)] hover:text-white whitespace-nowrap shrink-0 lg:min-h-[38px] lg:px-4 lg:py-1.5"
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('#top')}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft-strong)] px-4 py-1.5 text-[13px] font-semibold text-[var(--accent-text)] transition-all hover:-translate-y-0.5 hover:bg-[var(--accent)] hover:text-white whitespace-nowrap shrink-0"
                 >
-                  <ArrowUp className="h-3.5 w-3.5" />
-                  Scroll to top
-                </a>
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Back to portfolio
+                </button>
               </div>
             </div>
           </footer>
         </section>
+        )}
       </main>
 
-      {/* Subtle floating Scroll-to-top button across inner sections */}
-      <a
-        href="#top"
-        aria-label="Scroll to top"
-        title="Scroll to top"
-        className={`no-print fixed right-5 bottom-5 z-30 inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--line-strong)] bg-[var(--surface)]/95 text-[var(--ink)] shadow-lg backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent)] hover:text-[var(--accent-text)] sm:right-6 sm:bottom-6 ${
-          showFloatingTop
-            ? 'translate-y-0 opacity-100'
-            : 'pointer-events-none translate-y-3 opacity-0'
-        }`}
-      >
-        <ArrowUp className="h-4 w-4" />
-      </a>
+      {/* Floating up arrow pinned at bottom-right on main portfolio page; adjusts automatically to avoid content collisions */}
+      {!isContactPage && showFloatingTop && (
+        <a
+          ref={upBtnRef}
+          href="#top"
+          aria-label="Back to top"
+          title="Back to top"
+          className="no-print fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 inline-flex h-12 w-12 items-center justify-center rounded-full border-[1.5px] border-[var(--ink)]/55 bg-transparent text-[var(--ink)] transition-[transform,opacity,border-color,color] duration-200 ease-out hover:border-[var(--accent)] hover:text-[var(--accent-text)] dark:border-white/80 dark:text-white dark:hover:border-[#60A5FA] dark:hover:text-[#93C5FD] md:right-6 md:bottom-6 md:h-11 md:w-11"
+        >
+          <ArrowUp className="h-5 w-5 stroke-[2.75] drop-shadow-[0_1px_3px_rgba(255,255,255,0.85)] dark:drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]" />
+        </a>
+      )}
 
-      <ProjectModal project={selectedProject} onClose={() => setSelectedProject(null)} />
+      <ProjectModal project={selectedProject} onClose={handleCloseProjectModal} />
       <ResumeModal open={resumeOpen} data={portfolio} onClose={() => setResumeOpen(false)} />
     </div>
   );

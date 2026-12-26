@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { ArrowRight, X } from 'lucide-react';
+import React, { useEffect, useRef } from 'react';
+import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react';
 import { ProjectItem } from '../types/portfolio';
 
 interface ProjectModalProps {
@@ -8,18 +8,73 @@ interface ProjectModalProps {
 }
 
 export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) => {
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const dragStartYRef = useRef<number | null>(null);
+  const dragDeltaYRef = useRef<number>(0);
+
   useEffect(() => {
     if (!project) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
     };
+    const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.body.style.overflow = '';
+      document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [project, onClose]);
+
+  const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (window.innerWidth >= 768) return;
+    const sheetEl = sheetRef.current;
+    if (!sheetEl || sheetEl.scrollTop > 2) {
+      dragStartYRef.current = null;
+      return;
+    }
+    dragStartYRef.current = event.touches[0].clientY;
+    dragDeltaYRef.current = 0;
+  };
+
+  const handleTouchMove = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (window.innerWidth >= 768 || dragStartYRef.current === null) return;
+    const sheetEl = sheetRef.current;
+    if (!sheetEl) return;
+    const deltaY = event.touches[0].clientY - dragStartYRef.current;
+    if (deltaY > 0 && sheetEl.scrollTop <= 0) {
+      dragDeltaYRef.current = deltaY;
+      sheetEl.style.transition = 'none';
+      sheetEl.style.transform = `translateY(${deltaY}px)`;
+    } else if (dragDeltaYRef.current > 0) {
+      dragDeltaYRef.current = 0;
+      sheetEl.style.transform = 'translateY(0)';
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (window.innerWidth >= 768 || dragStartYRef.current === null) return;
+    const sheetEl = sheetRef.current;
+    const deltaY = dragDeltaYRef.current;
+    dragStartYRef.current = null;
+    dragDeltaYRef.current = 0;
+    if (!sheetEl) return;
+
+    if (deltaY > 90) {
+      sheetEl.style.transition = 'transform 180ms ease-out';
+      sheetEl.style.transform = 'translateY(100%)';
+      window.setTimeout(onClose, 160);
+    } else if (deltaY > 0) {
+      sheetEl.style.transition = 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)';
+      sheetEl.style.transform = 'translateY(0)';
+      window.setTimeout(() => {
+        if (sheetRef.current) {
+          sheetRef.current.style.transition = '';
+          sheetRef.current.style.transform = '';
+        }
+      }, 210);
+    }
+  };
 
   if (!project) return null;
 
@@ -28,14 +83,42 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) 
       role="dialog"
       aria-modal="true"
       aria-labelledby="project-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm md:p-6"
+      className="fixed inset-0 z-50 flex items-stretch justify-stretch bg-black/65 p-0 backdrop-blur-sm md:items-center md:justify-center md:p-6"
       onClick={onClose}
     >
       <div
-        className="animate-modal-enter relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]"
+        ref={sheetRef}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        className="project-modal-sheet relative h-[100dvh] w-full overflow-x-hidden overflow-y-auto overscroll-contain bg-[var(--surface)] text-[var(--ink)] md:h-auto md:max-h-[90vh] md:max-w-3xl md:rounded-xl md:border md:border-[var(--line)]"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-[var(--line)] bg-[var(--surface)]/95 px-6 py-4 backdrop-blur-md">
+        {/* Phone sticky top bar (<768px) */}
+        <div className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--surface)]/95 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 backdrop-blur-md md:hidden">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Back to projects"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <span className="font-display text-sm font-semibold tracking-tight text-[var(--ink)]">
+            Case study
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close case study"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Desktop & iPad sticky header (>=768px — unchanged) */}
+        <div className="sticky top-0 z-20 hidden items-center justify-between gap-4 border-b border-[var(--line)] bg-[var(--surface)]/95 px-6 py-4 backdrop-blur-md md:flex">
           <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]">
             <span>{project.category}</span>
             <span aria-hidden="true">·</span>
@@ -51,7 +134,119 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) 
           </button>
         </div>
 
-        <div className="space-y-8 p-6 md:p-8">
+        {/* Phone full-screen case study body (<768px) */}
+        <div className="space-y-6 px-5 pt-5 pb-[max(2rem,env(safe-area-inset-bottom))] md:hidden">
+          {/* 1. Title + year + category */}
+          <div className="max-w-[70ch]">
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-text)]">
+              {project.category} · <span className="tabular-nums">{project.year}</span>
+            </p>
+            <h2
+              id="project-modal-title-mobile"
+              className="mt-1.5 font-display text-2xl font-bold leading-tight tracking-tight text-[var(--ink)]"
+            >
+              {project.title}
+            </h2>
+            <p className="mt-2 text-base leading-[1.6] text-[var(--ink-secondary)]">
+              {project.subtitle}
+            </p>
+          </div>
+
+          {/* 2. Outcome (highlighted) */}
+          <div className="max-w-[70ch] border-l-2 border-[var(--accent)] dark:border-[#3B82F6] bg-[var(--accent-soft)] py-3 pr-4 pl-3.5 rounded-r-lg">
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-text)]">
+              Outcome
+            </p>
+            <div className="mt-1.5 flex items-start gap-2">
+              <Check className="mt-1 h-4 w-4 shrink-0 text-[var(--accent-text)]" />
+              <p className="text-base leading-[1.6] font-medium text-[var(--ink)]">
+                {project.outcome}
+              </p>
+            </div>
+          </div>
+
+          {/* 3. Context */}
+          <div className="max-w-[70ch] border-t border-[var(--line)] pt-5">
+            <h3 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+              Context
+            </h3>
+            <p className="mt-2 text-base leading-[1.6] text-[var(--ink-secondary)]">
+              {project.problem}
+            </p>
+          </div>
+
+          {/* 4. What I built + numbered key decisions */}
+          <div className="max-w-[70ch] border-t border-[var(--line)] pt-5">
+            <h3 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+              What I built
+            </h3>
+            <p className="mt-2 text-base leading-[1.6] text-[var(--ink-secondary)]">
+              {project.solution}
+            </p>
+            <ol className="mt-4 space-y-3">
+              {project.decisions.map((decision, idx) => (
+                <li
+                  key={decision}
+                  className="flex items-start gap-3 text-base leading-[1.6] text-[var(--ink)]"
+                >
+                  <span className="mt-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] font-mono text-[11px] font-semibold tabular-nums text-[var(--accent-text)]">
+                    0{idx + 1}
+                  </span>
+                  <span className="min-w-0">{decision}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+
+          {/* 5. System flow (vertical steps, same style as phone card) */}
+          <div className="max-w-[70ch] border-t border-[var(--line)] pt-5">
+            <h3 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+              System flow
+            </h3>
+            <ol className="mt-3 space-y-2.5">
+              {project.architectureSteps.map((step, idx) => {
+                const isLastStep = idx === project.architectureSteps.length - 1;
+                return (
+                  <li
+                    key={step}
+                    className="relative flex items-start gap-3 text-base leading-snug text-[var(--ink)]"
+                  >
+                    {!isLastStep && (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-5 bottom-[-10px] left-[9.5px] w-px bg-[var(--line-strong)]"
+                      />
+                    )}
+                    <span className="relative z-10 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-subtle)] font-mono text-[10.5px] font-semibold tabular-nums text-[var(--accent-text)]">
+                      0{idx + 1}
+                    </span>
+                    <span className="min-w-0 pt-0.5">{step}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+
+          {/* 6. Tech used (chips) */}
+          <div className="border-t border-[var(--line)] pt-5">
+            <h3 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+              Tech used
+            </h3>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {project.stack.map((tech) => (
+                <span
+                  key={tech}
+                  className="rounded-full bg-[var(--surface-subtle)] px-3 py-1.5 font-mono text-xs font-medium text-[var(--ink)]"
+                >
+                  {tech}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Desktop & iPad body (>=768px — unchanged) */}
+        <div className="hidden space-y-8 p-6 md:block md:p-8">
           <div>
             <h2
               id="project-modal-title"

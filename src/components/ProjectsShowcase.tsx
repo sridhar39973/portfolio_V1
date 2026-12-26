@@ -1,13 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Check, Layers, Pause, Play } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronDown, ChevronUp, Layers } from 'lucide-react';
 import { ProjectCategory, ProjectItem } from '../types/portfolio';
 
-const AUTO_ADVANCE_MS = 5000;
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
 
 interface ProjectsShowcaseProps {
   projects: ProjectItem[];
   allProjectsCount: number;
   activeFilter: ProjectCategory;
+  advanceRequest?: { projectId: string; token: number } | null;
   onResetFilter: () => void;
   onOpenModal: (project: ProjectItem) => void;
 }
@@ -16,116 +22,115 @@ export const ProjectsShowcase: React.FC<ProjectsShowcaseProps> = ({
   projects,
   allProjectsCount,
   activeFilter,
+  advanceRequest,
   onResetFilter,
   onOpenModal,
 }) => {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const wasIntersectingRef = useRef(false);
-  const firstProjectIdRef = useRef(projects[0]?.id ?? '');
-  firstProjectIdRef.current = projects[0]?.id ?? '';
+  const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const detailPanelRef = useRef<HTMLDivElement>(null);
+  const pendingScrollIdRef = useRef<string | null>(null);
 
-  const [selectedId, setSelectedId] = useState<string>(projects[0]?.id ?? '');
+  const [selectedId, setSelectedId] = useState<string | null>(projects[0]?.id ?? null);
   const [activeStageIndex, setActiveStageIndex] = useState<number>(0);
-  const [isVisible, setIsVisible] = useState(false);
-  const [isAutoPlay, setIsAutoPlay] = useState(true);
-  const [visitTick, setVisitTick] = useState(0);
 
   // Sync selected project whenever filter changes so there is always a valid active project
   useEffect(() => {
     if (projects.length === 0) return;
-    if (!projects.some((project) => project.id === selectedId)) {
+    if (selectedId !== null && !projects.some((project) => project.id === selectedId)) {
       setSelectedId(projects[0].id);
       setActiveStageIndex(0);
     }
   }, [projects, selectedId]);
 
-  // Observe stable outer container (never remounted via key) so initial entry & every revisit
-  // reliably reset and restart auto-play + entrance transition.
+  const scrollCardIntoView = (id: string) => {
+    if (typeof window === 'undefined' || window.innerWidth >= 768) return;
+    const behavior: ScrollBehavior = prefersReducedMotion() ? 'auto' : 'smooth';
+    window.setTimeout(() => {
+      const cardEl = cardRefs.current[id];
+      if (!cardEl) return;
+      const headerEl = document.querySelector('header');
+      const headerHeight = headerEl ? headerEl.getBoundingClientRect().height : 56;
+      const rect = cardEl.getBoundingClientRect();
+      const targetTop = Math.max(0, window.scrollY + rect.top - headerHeight - 8);
+      window.scrollTo({ top: targetTop, behavior });
+    }, 60);
+  };
+
   useEffect(() => {
-    const node = containerRef.current;
-    if (!node || typeof window === 'undefined' || !('IntersectionObserver' in window)) {
-      setIsVisible(true);
-      return;
+    const id = pendingScrollIdRef.current;
+    if (!id || selectedId !== id) return;
+    pendingScrollIdRef.current = null;
+    scrollCardIntoView(id);
+  }, [selectedId]);
+
+  // On phone (<768px), closing a project's case study advances to the next project card
+  const lastHandledTokenRef = useRef<number>(0);
+  useEffect(() => {
+    if (!advanceRequest || advanceRequest.token === lastHandledTokenRef.current) return;
+    lastHandledTokenRef.current = advanceRequest.token;
+    if (typeof window === 'undefined' || window.innerWidth >= 768) return;
+
+    const currentIndex = projects.findIndex((p) => p.id === advanceRequest.projectId);
+    if (currentIndex !== -1 && currentIndex < projects.length - 1) {
+      const nextProject = projects[currentIndex + 1];
+      pendingScrollIdRef.current = nextProject.id;
+      setSelectedId(nextProject.id);
+      setActiveStageIndex(0);
     }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting && !wasIntersectingRef.current) {
-            wasIntersectingRef.current = true;
-            setIsVisible(true);
-            setIsAutoPlay(true);
-            if (firstProjectIdRef.current) {
-              setSelectedId(firstProjectIdRef.current);
-            }
-            setActiveStageIndex(0);
-            setVisitTick((prev) => prev + 1);
-          } else if (!entry.isIntersecting && wasIntersectingRef.current) {
-            wasIntersectingRef.current = false;
-            setIsVisible(false);
-            setIsAutoPlay(true);
-            if (firstProjectIdRef.current) {
-              setSelectedId(firstProjectIdRef.current);
-            }
-            setActiveStageIndex(0);
-          }
-        }
-      },
-      { threshold: 0.08 }
-    );
-
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
+  }, [advanceRequest, projects]);
 
   const activeProject =
     projects.find((project) => project.id === selectedId) ?? projects[0] ?? null;
-  const activeStepCount = activeProject?.architectureSteps.length ?? 0;
 
-  // Auto-advance smoothly every 5s across projects (or across flow stages if 1 project matches filter)
-  useEffect(() => {
-    if (!isVisible || !isAutoPlay || projects.length === 0) return;
-    if (
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
+  const handleSelectProject = (projectId: string) => {
+
+    if (typeof window === 'undefined') {
+      setSelectedId(projectId);
+      setActiveStageIndex(0);
       return;
     }
 
-    const timer = window.setInterval(() => {
-      if (projects.length > 1) {
-        setSelectedId((prevId) => {
-          const currentIndex = projects.findIndex((p) => p.id === prevId);
-          const nextIndex = currentIndex === -1 ? 0 : (currentIndex + 1) % projects.length;
-          return projects[nextIndex].id;
-        });
+    const width = window.innerWidth;
+    const behavior: ScrollBehavior = prefersReducedMotion() ? 'auto' : 'smooth';
+
+    if (width < 768) {
+      if (selectedId === projectId) {
+        const currentIndex = projects.findIndex((p) => p.id === projectId);
+        if (currentIndex !== -1 && currentIndex < projects.length - 1) {
+          const nextProject = projects[currentIndex + 1];
+          pendingScrollIdRef.current = nextProject.id;
+          setSelectedId(nextProject.id);
+          setActiveStageIndex(0);
+        } else {
+          pendingScrollIdRef.current = null;
+          setSelectedId(null);
+        }
+      } else {
+        pendingScrollIdRef.current = projectId;
+        setSelectedId(projectId);
         setActiveStageIndex(0);
-      } else if (activeStepCount > 1) {
-        setActiveStageIndex((prevStage) => (prevStage + 1) % activeStepCount);
       }
-    }, AUTO_ADVANCE_MS);
+      return;
+    }
 
-    return () => window.clearInterval(timer);
-  }, [isVisible, isAutoPlay, projects, activeStepCount]);
-
-  const handleSelectProject = (projectId: string) => {
-    setIsAutoPlay(false);
     setSelectedId(projectId);
     setActiveStageIndex(0);
+
+    if (width < 1024) {
+      window.setTimeout(() => {
+        const detailEl = detailPanelRef.current;
+        if (!detailEl) return;
+        const rect = detailEl.getBoundingClientRect();
+        const headerHeight = 64;
+        if (rect.top < headerHeight || rect.bottom > window.innerHeight) {
+          detailEl.scrollIntoView({ behavior, block: 'nearest' });
+        }
+      }, 60);
+    }
   };
 
   const handleSelectStage = (stageIndex: number) => {
-    setIsAutoPlay(false);
     setActiveStageIndex(stageIndex);
-  };
-
-  const handleToggleAutoPlay = (event: React.MouseEvent<HTMLButtonElement>) => {
-    event.stopPropagation();
-    setIsAutoPlay((prev) => !prev);
-  };
-
-  const handleCardClick = () => {
-    setIsAutoPlay(false);
   };
 
   const activeIndex = activeProject
@@ -139,11 +144,7 @@ export const ProjectsShowcase: React.FC<ProjectsShowcaseProps> = ({
     : 0;
 
   return (
-    <div
-      ref={containerRef}
-      onClick={handleCardClick}
-      className="cursor-pointer rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 lg:p-4 2xl:p-6"
-    >
+    <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 lg:p-4 2xl:p-6">
       {projects.length === 0 || !activeProject ? (
         <div className="p-8 text-center">
           <p className="text-sm text-[var(--ink-secondary)]">
@@ -158,48 +159,20 @@ export const ProjectsShowcase: React.FC<ProjectsShowcaseProps> = ({
           </button>
         </div>
       ) : (
-        <div key={`${activeFilter}-${visitTick}`} className="animate-panel-fade">
+        <div key={activeFilter} className="animate-panel-fade">
           {/* Showcase Card Header */}
-          <div className="flex flex-col gap-3 border-b border-[var(--line)] pb-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h3 className="font-display text-base font-semibold tracking-tight text-[var(--ink)] md:text-lg">
-                Interactive Project Breakdown
-              </h3>
-              <span className="font-mono text-xs font-medium text-[var(--accent-text)]">
-                Showing {projects.length} of {allProjectsCount} · Full details without truncation
-              </span>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleToggleAutoPlay}
-              aria-pressed={isAutoPlay}
-              className={`inline-flex min-h-11 items-center gap-2 self-start rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-[var(--accent-text)] focus-visible:outline-offset-2 sm:min-h-0 sm:self-auto ${
-                isAutoPlay
-                  ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
-                  : 'border-[var(--line-strong)] bg-[var(--canvas)] text-[var(--ink-secondary)] hover:text-[var(--ink)]'
-              }`}
-            >
-              {isAutoPlay ? (
-                <Pause className="h-3.5 w-3.5 shrink-0" />
-              ) : (
-                <Play className="h-3.5 w-3.5 shrink-0" />
-              )}
-              <span>Auto-play</span>
-              <span
-                aria-hidden="true"
-                className={`h-1.5 w-1.5 rounded-full ${
-                  isAutoPlay
-                    ? 'bg-[var(--accent)] dark:bg-[#3B82F6] shadow-[0_0_8px_var(--accent-glow)] dark:shadow-[0_0_8px_#3B82F6]'
-                    : 'bg-[var(--ink-muted)]'
-                }`}
-              />
-            </button>
+          <div className="flex flex-col gap-1 border-b border-[var(--line)] pb-3 sm:flex-row sm:items-baseline sm:justify-between">
+            <h3 className="font-display text-base font-semibold tracking-tight text-[var(--ink)] md:text-lg">
+              Interactive Project Breakdown
+            </h3>
+            <span className="hidden font-mono text-xs font-medium text-[var(--accent-text)] md:inline">
+              Showing {projects.length} of {allProjectsCount} · Full details without truncation
+            </span>
           </div>
 
-          {/* Project Selector Cards Row */}
+          {/* Project Selector Cards Row (Accordion on phone <768px, 2-col grid on iPad, dynamic grid on laptop) */}
           <div
-            className={`mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2 ${
+            className={`mt-3.5 flex flex-col gap-3 md:grid md:grid-cols-2 ${
               projects.length === 1
                 ? 'lg:grid-cols-1'
                 : projects.length === 2
@@ -210,61 +183,154 @@ export const ProjectsShowcase: React.FC<ProjectsShowcaseProps> = ({
             }`}
           >
             {projects.map((project, index) => {
-              const isSelected = project.id === activeProject.id;
+              const isSelected = project.id === selectedId;
+              const isDesktopSelected = project.id === activeProject.id;
+
               return (
-                <button
+                <div
                   key={project.id}
-                  type="button"
-                  onClick={() => handleSelectProject(project.id)}
-                  aria-pressed={isSelected}
-                  className={`group relative flex min-h-[82px] flex-col justify-between overflow-hidden rounded-xl border p-3.5 text-left transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-[var(--accent-text)] focus-visible:outline-offset-2 2xl:min-h-[92px] 2xl:p-4 ${
-                    isSelected
-                      ? 'border-[var(--accent)] dark:border-[#3B82F6] bg-[var(--surface-subtle)] shadow-[0_0_24px_-8px_var(--accent-glow)] -translate-y-0.5'
-                      : 'border-[var(--line)] bg-[var(--canvas)] hover:border-[var(--line-strong)]'
-                  }`}
+                  ref={(el) => {
+                    cardRefs.current[project.id] = el;
+                  }}
+                  className="flex flex-col md:contents"
                 >
-                  <div className="flex w-full items-center justify-between gap-2">
-                    <span
-                      className={`font-mono text-xs font-medium tabular-nums ${
-                        isSelected
-                          ? 'text-[var(--accent-text)]'
-                          : 'text-[var(--ink-muted)] dark:text-zinc-400'
-                      }`}
-                    >
-                      0{index + 1} · {project.year}
-                    </span>
-                    <span className="text-[11px] font-medium text-[var(--ink-muted)] dark:text-zinc-400">
-                      {project.category}
-                    </span>
-                  </div>
-
-                  <p className="mt-2 font-display text-sm font-semibold leading-snug text-[var(--ink)] xl:text-[15px]">
-                    {project.title}
-                  </p>
-
-                  {/* Progress bar along bottom edge when Auto-play is active */}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-transparent"
+                  <button
+                    type="button"
+                    onClick={() => handleSelectProject(project.id)}
+                    aria-pressed={isSelected}
+                    aria-expanded={isSelected}
+                    className={`group relative flex min-h-[60px] flex-col justify-between overflow-hidden border p-4 text-left transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-[var(--accent-text)] focus-visible:outline-offset-2 md:min-h-[82px] md:rounded-xl md:p-3.5 md:hover:-translate-y-0.5 2xl:min-h-[92px] 2xl:p-4 ${
+                      isSelected
+                        ? 'rounded-t-xl border-b-0 border-[var(--accent)] dark:border-[#3B82F6] bg-[var(--surface-subtle)] md:border-b md:shadow-[0_0_24px_-8px_var(--accent-glow)] md:-translate-y-0.5'
+                        : isDesktopSelected
+                          ? 'rounded-xl border-[var(--line)] bg-[var(--canvas)] hover:border-[var(--line-strong)] md:border-[var(--accent)] md:dark:border-[#3B82F6] md:bg-[var(--surface-subtle)] md:shadow-[0_0_24px_-8px_var(--accent-glow)] md:-translate-y-0.5'
+                          : 'rounded-xl border-[var(--line)] bg-[var(--canvas)] hover:border-[var(--line-strong)]'
+                    }`}
                   >
-                    {isSelected && (
-                      <div
-                        key={`${activeProject.id}-${isAutoPlay ? 'play' : 'paused'}-${safeStageIndex}`}
-                        className={`h-full w-full bg-[var(--accent)] dark:bg-[#3B82F6] ${
-                          isAutoPlay && isVisible ? 'animate-stage-progress' : 'origin-left scale-x-0'
+                    <div className="flex w-full items-center justify-between gap-2">
+                      <span
+                        className={`font-mono text-[11px] font-medium tabular-nums md:text-xs ${
+                          isSelected
+                            ? 'text-[var(--accent-text)]'
+                            : 'text-[var(--ink-muted)] dark:text-zinc-400'
                         }`}
-                      />
-                    )}
-                  </div>
-                </button>
+                      >
+                        0{index + 1} · {project.year}
+                      </span>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="truncate text-[11px] font-medium text-[var(--ink-muted)] dark:text-zinc-400">
+                          {project.category}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border md:hidden ${
+                            isSelected
+                              ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                              : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink-muted)]'
+                          }`}
+                        >
+                          {isSelected ? (
+                            <ChevronUp className="h-4 w-4" />
+                          ) : (
+                            <ChevronDown className="h-4 w-4" />
+                          )}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-1.5 w-full min-w-0 md:mt-2">
+                      <p className="line-clamp-2 font-display text-base font-semibold leading-snug text-[var(--ink)] md:line-clamp-none md:text-sm xl:text-[15px]">
+                        {project.title}
+                      </p>
+                      {!isSelected && (
+                        <p className="mt-1 line-clamp-1 text-[13px] font-normal text-[var(--ink-secondary)] dark:text-zinc-300 md:hidden">
+                          {project.subtitle}
+                        </p>
+                      )}
+                    </div>
+                  </button>
+
+                  {/* Phone-only minimalist expanded card body (no nested boxes, no horizontal scroll) */}
+                  {isSelected && (
+                    <div className="animate-panel-fade space-y-3 overflow-hidden rounded-b-xl border border-t-0 border-[var(--accent)] dark:border-[#3B82F6] bg-[var(--surface-subtle)] p-4 md:hidden">
+                      {/* Outcome: no box/border, thin accent line on left, clamped to 3 lines */}
+                      <div className="flex items-start gap-2 border-l-2 border-[var(--accent)] dark:border-[#3B82F6] pl-3">
+                        <Check
+                          aria-hidden="true"
+                          className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-text)]"
+                        />
+                        <p className="line-clamp-3 text-[14px] leading-relaxed text-[var(--ink)] dark:text-zinc-100">
+                          {project.outcome}
+                        </p>
+                      </div>
+
+                      {/* Tech tags: wrap cleanly without ever cutting off mid-chip */}
+                      <div className="flex flex-wrap gap-1.5">
+                        {project.stack.map((tech) => (
+                          <span
+                            key={tech}
+                            className="rounded-full bg-[var(--canvas)] px-2.5 py-1 font-mono text-[11px] font-medium leading-none text-[var(--ink-secondary)] dark:text-zinc-200"
+                          >
+                            {tech}
+                          </span>
+                        ))}
+                      </div>
+
+                      {/* System Flow: compact vertical numbered list with thin connecting line */}
+                      <div className="pt-1">
+                        <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-text)]">
+                          System flow
+                        </p>
+                        <ol className="mt-2 space-y-2">
+                          {project.architectureSteps.map((step, stepIndex) => {
+                            const isLastStep =
+                              stepIndex === project.architectureSteps.length - 1;
+                            return (
+                              <li
+                                key={step}
+                                className="relative flex items-start gap-2.5 text-[13.5px] leading-snug text-[var(--ink)] dark:text-zinc-100"
+                              >
+                                {!isLastStep && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute top-5 bottom-[-8px] left-[9.5px] w-px bg-[var(--line-strong)]"
+                                  />
+                                )}
+                                <span className="relative z-10 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--canvas)] font-mono text-[10px] font-semibold tabular-nums text-[var(--accent-text)]">
+                                  0{stepIndex + 1}
+                                </span>
+                                <span className="min-w-0 pt-0.5 line-clamp-2">{step}</span>
+                              </li>
+                            );
+                          })}
+                        </ol>
+                      </div>
+
+                      {/* Single full-width primary call to action (48px min height) */}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenModal(project);
+                        }}
+                        className="btn-primary mt-1 flex min-h-12 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold text-white"
+                      >
+                        <span>View full case study</span>
+                        <ArrowUpRight className="h-4 w-4 shrink-0" />
+                      </button>
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
 
-          {/* Full Detailed View Panel — zero text clipping, utilizes full container */}
+          {/* Full Detailed View Panel — iPad & Laptop only; hidden on phone where accordion expands in place */}
           <div
+            ref={detailPanelRef}
             key={activeProject.id}
-            className="animate-panel-fade mt-4 grid grid-cols-1 gap-5 border-t border-[var(--line)] pt-4 lg:grid-cols-12 lg:gap-7 2xl:mt-5 2xl:pt-5"
+            style={{ scrollMarginTop: 'calc(var(--header-height) + 8px)' }}
+            className="animate-panel-fade mt-4 hidden grid-cols-1 gap-5 border-t border-[var(--line)] pt-4 md:grid lg:grid-cols-12 lg:gap-7 2xl:mt-5 2xl:pt-5"
           >
             {/* Left: Full project title, subtitle, problem/implementation, outcome & stack */}
             <div className="flex flex-col justify-between gap-3.5 lg:col-span-6">
@@ -275,10 +341,7 @@ export const ProjectsShowcase: React.FC<ProjectsShowcaseProps> = ({
                   </p>
                   <button
                     type="button"
-                    onClick={() => {
-                      setIsAutoPlay(false);
-                      onOpenModal(activeProject);
-                    }}
+                    onClick={() => onOpenModal(activeProject)}
                     className="inline-flex items-center gap-1 rounded-md border border-[var(--line-strong)] bg-[var(--canvas)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent-text)]"
                   >
                     Full Case Study
@@ -329,7 +392,7 @@ export const ProjectsShowcase: React.FC<ProjectsShowcaseProps> = ({
                     System Flow
                   </p>
                   <span className="text-xs text-[var(--ink-muted)] dark:text-zinc-400">
-                    Click any stage to pause &amp; inspect
+                    Click any stage to inspect
                   </span>
                 </div>
 
