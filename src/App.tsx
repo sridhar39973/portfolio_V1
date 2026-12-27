@@ -1501,37 +1501,26 @@ export default function App() {
               </div>
               <div className="divide-y divide-[var(--line)] rounded-xl border border-[var(--line)] bg-[var(--surface)]">
                 {portfolio.certifications.map((cert) => {
-                  const hasLink = Boolean(cert.url && cert.url.trim().length > 0);
-                  const rowContent = (
-                    <>
+                  const driveUrl = cert.url?.trim() || 'https://drive.google.com/';
+                  return (
+                    <a
+                      key={cert.id}
+                      href={driveUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group flex min-h-12 items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-[var(--surface-subtle)]"
+                    >
                       <div className="flex min-w-0 items-center gap-2.5">
                         <BadgeCheck className="h-4 w-4 shrink-0 text-[var(--accent-text)]" />
                         <span className="truncate font-display text-base font-medium text-[var(--ink)]">
                           {cert.title}
                         </span>
                       </div>
-                      {hasLink && (
-                        <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--ink-muted)]" />
-                      )}
-                    </>
-                  );
-                  return hasLink ? (
-                    <a
-                      key={cert.id}
-                      href={cert.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex min-h-12 items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-[var(--surface-subtle)]"
-                    >
-                      {rowContent}
+                      <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[var(--accent-text)] group-hover:underline">
+                        <span>Link</span>
+                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+                      </span>
                     </a>
-                  ) : (
-                    <div
-                      key={cert.id}
-                      className="flex min-h-12 items-center justify-between gap-3 px-4 py-3.5"
-                    >
-                      {rowContent}
-                    </div>
                   );
                 })}
               </div>
@@ -1595,7 +1584,7 @@ export default function App() {
             {/* iPad & Laptop (>=768px): Full certification cards */}
             <div className="hidden grid-cols-2 gap-4 md:grid xl:gap-6">
               {portfolio.certifications.map((cert, index) => {
-                const hasLink = Boolean(cert.url && cert.url.trim().length > 0);
+                const driveUrl = cert.url?.trim() || 'https://drive.google.com/';
                 const fallbackDetails =
                   index === 0
                     ? 'Spring Boot, REST services & relational persistence'
@@ -1603,54 +1592,33 @@ export default function App() {
 
                 return (
                   <Reveal key={cert.id} delayMs={180 + index * 60} crisp repeat className="h-full">
-                    {hasLink ? (
-                      <a
-                        href={cert.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="group flex h-full items-center justify-between gap-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-5 py-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent)]"
-                      >
-                        <div className="flex items-start gap-3.5 min-w-0">
-                          <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]">
-                            <BadgeCheck className="h-4 w-4" />
-                          </span>
-                          <div className="min-w-0">
-                            <p className="font-mono text-xs font-semibold text-[var(--accent-text)]">
-                              {cert.issuer || 'Certification'}
-                            </p>
-                            <p className="mt-0.5 font-display text-lg font-semibold text-[var(--ink)] xl:text-[1.2rem]">
-                              {cert.title}
-                            </p>
-                            <p className="mt-1 text-sm font-medium text-[var(--accent-text)]">
-                              View verified certificate
-                            </p>
-                          </div>
-                        </div>
-                        <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--ink-muted)] transition-colors group-hover:text-[var(--accent-text)]" />
-                      </a>
-                    ) : (
-                      <div className="flex h-full items-center justify-between gap-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-5 py-4 transition-colors duration-200 hover:border-[var(--line-strong)]">
-                        <div className="flex items-start gap-3.5 min-w-0">
-                          <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]">
-                            <BadgeCheck className="h-4 w-4" />
-                          </span>
-                          <div className="min-w-0">
-                            <p className="font-mono text-xs font-semibold text-[var(--accent-text)]">
-                              {cert.issuer || 'Certification'}
-                            </p>
-                            <p className="mt-0.5 font-display text-lg font-semibold text-[var(--ink)] xl:text-[1.2rem]">
-                              {cert.title}
-                            </p>
-                            <p className="mt-1 text-sm text-[var(--ink-secondary)] dark:text-zinc-300">
-                              {fallbackDetails}
-                            </p>
-                          </div>
-                        </div>
-                        <span className="hidden rounded-md border border-[var(--line)] bg-[var(--surface-subtle)] px-3 py-1 font-mono text-xs text-[var(--ink-muted)] dark:text-zinc-300 sm:inline-flex shrink-0">
-                          Completed
+                    <a
+                      href={driveUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group flex h-full items-center justify-between gap-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-5 py-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent)]"
+                    >
+                      <div className="flex min-w-0 items-start gap-3.5">
+                        <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]">
+                          <BadgeCheck className="h-4 w-4" />
                         </span>
+                        <div className="min-w-0">
+                          <p className="font-mono text-xs font-semibold text-[var(--accent-text)]">
+                            {cert.issuer || 'Certification'}
+                          </p>
+                          <p className="mt-0.5 font-display text-lg font-semibold text-[var(--ink)] xl:text-[1.2rem]">
+                            {cert.title}
+                          </p>
+                          <p className="mt-1 text-sm text-[var(--ink-secondary)] dark:text-zinc-300">
+                            {fallbackDetails}
+                          </p>
+                        </div>
                       </div>
-                    )}
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-text)] group-hover:underline">
+                        <span>Link</span>
+                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+                      </span>
+                    </a>
                   </Reveal>
                 );
               })}
@@ -1690,12 +1658,12 @@ export default function App() {
         {/* Compact closing footer on main portfolio page linking to standalone Contact page */}
         <footer className="border-t border-[var(--line)] bg-[var(--canvas)] py-6 pb-[max(5rem,calc(env(safe-area-inset-bottom)+4rem))] lg:py-5 lg:pb-5">
           <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-            <div className="text-sm text-[var(--ink-muted)] dark:text-zinc-400">
-              <p className="font-medium text-[var(--ink)]">
+            <p className="whitespace-nowrap text-[clamp(12px,3.4vw,14px)] text-[var(--ink-muted)] dark:text-zinc-400 sm:text-sm">
+              <span className="font-medium text-[var(--ink)]">
                 {portfolio.profile.name} · Backend Developer
-              </p>
-              <p className="mt-0.5">© {new Date().getFullYear()} {portfolio.profile.name}</p>
-            </div>
+              </span>{' '}
+              · © {new Date().getFullYear()} {portfolio.profile.name}
+            </p>
             <a
               href="#contact"
               onClick={(e) => {

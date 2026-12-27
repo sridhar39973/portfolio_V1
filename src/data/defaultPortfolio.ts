@@ -369,13 +369,13 @@ export const DEFAULT_PORTFOLIO: PortfolioData = {
       id: 'cert-1',
       title: 'Java Full-Stack Development',
       issuer: 'Certification',
-      url: '',
+      url: 'https://drive.google.com/file/d/1oV3Dt7krasnMH0FwTpCHMtUAPAj5fuA1/view',
     },
     {
       id: 'cert-2',
       title: 'Responsive Web Design',
       issuer: 'Certification',
-      url: '',
+      url: 'https://drive.google.com/file/d/1uka7NUobUnLh-ZBh7VLnaupAikt0Dvez/view',
     },
   ],
 };
