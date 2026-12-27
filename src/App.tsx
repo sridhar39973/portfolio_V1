@@ -206,7 +206,6 @@ export default function App() {
   const [copiedDraft, setCopiedDraft] = useState(false);
 
   // Mobile interactive UI state
-  const [aboutExpanded, setAboutExpanded] = useState(false);
   const [expandedExperience, setExpandedExperience] = useState<Record<string, boolean>>({});
   const projectFiltersRef = useRef<MobileMarqueeStripHandle>(null);
   const filterTrackRef = useRef<HTMLDivElement>(null);
@@ -810,7 +809,7 @@ export default function App() {
           className="page-section page-section-about border-t border-[var(--line)] pt-5 pb-10 font-['Inter',system-ui,sans-serif] md:py-14 lg:py-3"
         >
           <Reveal>
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center lg:gap-10">
+            <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-12 lg:items-center lg:gap-10">
               <div className="lg:col-span-5">
                 <p className="font-mono text-sm font-semibold tabular-nums text-[var(--accent-text)] 2xl:text-[15px]">
                   01. About
@@ -819,20 +818,22 @@ export default function App() {
                   {portfolio.profile.aboutHeading}
                 </h2>
 
-                {/* Impact Row: 3 chips on phone, all 4 on iPad & laptop */}
-                <div className="mt-4 flex flex-wrap gap-2.5 2xl:mt-5">
-                  <span className="inline-flex items-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--ink)] dark:text-zinc-100 xl:text-sm">
-                    <TrendingDown className="h-4 w-4 shrink-0 text-[var(--accent-text)]" />
+                {/* Impact Row: 3 chips on phone (2nd + 3rd share a single row), all 4 on iPad & laptop */}
+                <div className="mt-3.5 flex flex-wrap gap-1.5 md:mt-4 md:gap-2.5 2xl:mt-5">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 py-1 text-[clamp(10.5px,2.85vw,12px)] font-medium text-[var(--ink)] dark:text-zinc-100 md:gap-2 md:px-3.5 md:py-1.5 md:text-[13px] xl:text-sm">
+                    <TrendingDown className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)] md:h-4 md:w-4" />
                     ~1,000 fewer API calls per month
                   </span>
-                  <span className="inline-flex items-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--ink)] dark:text-zinc-100 xl:text-sm">
-                    <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--accent-text)]" />
-                    Encrypted patient data
-                  </span>
-                  <span className="inline-flex items-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--ink)] dark:text-zinc-100 xl:text-sm">
-                    <Cloud className="h-4 w-4 shrink-0 text-[var(--accent-text)]" />
-                    Serverless on AWS
-                  </span>
+                  <div className="flex w-full flex-nowrap items-center gap-1.5 md:contents">
+                    <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 py-1 text-[clamp(10.5px,2.85vw,12px)] font-medium text-[var(--ink)] dark:text-zinc-100 md:gap-2 md:px-3.5 md:py-1.5 md:text-[13px] xl:text-sm">
+                      <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)] md:h-4 md:w-4" />
+                      Encrypted patient data
+                    </span>
+                    <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 py-1 text-[clamp(10.5px,2.85vw,12px)] font-medium text-[var(--ink)] dark:text-zinc-100 md:gap-2 md:px-3.5 md:py-1.5 md:text-[13px] xl:text-sm">
+                      <Cloud className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)] md:h-4 md:w-4" />
+                      Serverless on AWS
+                    </span>
+                  </div>
                   <span className="hidden items-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--ink)] dark:text-zinc-100 md:inline-flex xl:text-sm">
                     <Sparkles className="h-4 w-4 shrink-0 text-[var(--accent-text)]" />
                     AI-assisted UI/UX
@@ -840,27 +841,15 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="space-y-3.5 lg:col-span-7 2xl:space-y-4">
-                {portfolio.profile.aboutParagraphs.map((paragraph, idx) => (
+              <div className="space-y-2.5 md:space-y-3.5 lg:col-span-7 2xl:space-y-4">
+                {portfolio.profile.aboutParagraphs.map((paragraph) => (
                   <p
                     key={paragraph}
-                    className={`text-base leading-relaxed text-[var(--ink-secondary)] dark:text-zinc-200 lg:text-[15.5px] xl:text-base 2xl:text-[17px] ${
-                      idx > 0 && !aboutExpanded ? 'line-clamp-3 md:line-clamp-none' : ''
-                    }`}
+                    className="text-[15px] leading-relaxed text-[var(--ink-secondary)] dark:text-zinc-200 md:text-base lg:text-[15.5px] xl:text-base 2xl:text-[17px]"
                   >
                     {paragraph.replace(/Athena Telehealth/gi, 'external telehealth')}
                   </p>
                 ))}
-                {portfolio.profile.aboutParagraphs.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => setAboutExpanded((prev) => !prev)}
-                    aria-expanded={aboutExpanded}
-                    className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--accent-text)] hover:underline md:hidden"
-                  >
-                    {aboutExpanded ? 'Show less' : 'Read more'}
-                  </button>
-                )}
               </div>
             </div>
           </Reveal>
