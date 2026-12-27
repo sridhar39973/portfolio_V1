@@ -117,7 +117,7 @@ export const MobileMarqueeStrip = React.forwardRef<
           startPos: posRef.current,
           targetPos: target,
           startedAt: now,
-          duration: 280,
+          duration: 380,
         };
       },
       focusChild: (child: HTMLElement) => {
@@ -288,7 +288,8 @@ export const MobileMarqueeStrip = React.forwardRef<
           const tween = targetTweenRef.current;
           if (tween) {
             const t = Math.min(1, (now - tween.startedAt) / tween.duration);
-            const eased = 1 - Math.pow(1 - t, 3);
+            const eased =
+              t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
             applyPosition(tween.startPos + (tween.targetPos - tween.startPos) * eased);
             if (t >= 1) {
               targetTweenRef.current = null;

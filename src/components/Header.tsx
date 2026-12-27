@@ -122,12 +122,12 @@ export const Header: React.FC<HeaderProps> = ({
           className="pointer-events-none absolute bottom-0 left-0 h-[2px] w-full origin-left bg-[var(--accent-text)] opacity-75 transition-transform duration-75"
           style={{ transform: `scaleX(${progress})` }}
         />
-        <div className="mx-auto flex h-[var(--header-height)] max-w-7xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 md:gap-4 lg:gap-6 lg:px-10 xl:px-12">
+        <div className="mx-auto flex h-[var(--header-height)] max-w-7xl items-center justify-between gap-1.5 px-2.5 min-[360px]:gap-2 min-[360px]:px-4 sm:gap-4 sm:px-6 md:gap-4 lg:gap-6 lg:px-10 xl:px-12">
           {/* Zone 1: Single text element wordmark */}
           <a
             href="#top"
             onClick={(e) => handleNavClick(e, '#top')}
-            className="inline-flex min-h-11 items-center font-display text-xl font-bold leading-none tracking-tight text-[var(--ink)] hover:opacity-85 transition-opacity whitespace-nowrap shrink-0 md:h-10 md:min-h-0 md:text-2xl"
+            className="inline-flex h-10 items-center font-display text-xl font-bold leading-none tracking-tight text-[var(--ink)] hover:opacity-85 transition-opacity whitespace-nowrap shrink-0 md:text-2xl"
           >
             {name}
           </a>
@@ -158,7 +158,7 @@ export const Header: React.FC<HeaderProps> = ({
           </nav>
 
           {/* Zone 3: Theme switch + primary Contact action + mobile toggle */}
-          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               type="button"
               role="switch"
@@ -166,7 +166,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
               title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              className={`relative inline-flex h-9 w-[60px] cursor-pointer items-center justify-between rounded-full border p-1 transition-colors duration-200 whitespace-nowrap shrink-0 sm:h-10 sm:w-[76px] ${
+              className={`relative inline-flex h-10 w-[70px] min-[360px]:w-[76px] cursor-pointer items-center justify-between rounded-full border p-1 transition-colors duration-200 whitespace-nowrap shrink-0 ${
                 theme === 'dark'
                   ? 'border-[#3B82F6]/65 bg-[#111C33] shadow-[inset_0_1px_4px_rgba(0,0,0,0.45),0_0_0_1px_rgba(59,130,246,0.12)] hover:border-[#60A5FA]'
                   : 'border-[#1E40AF]/35 bg-[#EBF1F8] shadow-[inset_0_1px_3px_rgba(30,64,175,0.14)] hover:border-[#1E40AF]/75'
@@ -175,25 +175,25 @@ export const Header: React.FC<HeaderProps> = ({
               {/* Sliding active thumb */}
               <span
                 aria-hidden="true"
-                className={`pointer-events-none absolute top-1/2 left-1 h-6.5 w-6.5 -translate-y-1/2 rounded-full transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] sm:h-7.5 sm:w-7.5 ${
+                className={`pointer-events-none absolute top-1/2 left-1 h-7.5 w-7.5 -translate-y-1/2 rounded-full transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                   theme === 'dark'
                     ? 'translate-x-0 bg-gradient-to-b from-[#3B82F6] to-[#1D4ED8] shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_2px_6px_rgba(37,99,235,0.45)]'
-                    : 'translate-x-[24px] sm:translate-x-[36px] bg-gradient-to-b from-[#2563EB] to-[#1E40AF] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_2px_6px_rgba(30,64,175,0.35)]'
+                    : 'translate-x-[30px] min-[360px]:translate-x-[36px] bg-gradient-to-b from-[#2563EB] to-[#1E40AF] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_2px_6px_rgba(30,64,175,0.35)]'
                 }`}
               />
               <span
-                className={`relative z-10 flex h-6.5 w-6.5 items-center justify-center transition-colors duration-200 sm:h-7.5 sm:w-7.5 ${
+                className={`relative z-10 flex h-7.5 w-7.5 items-center justify-center transition-colors duration-200 ${
                   theme === 'dark' ? 'text-white' : 'text-[#475569]'
                 }`}
               >
-                <Moon className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                <Moon className="h-3.5 w-3.5" />
               </span>
               <span
-                className={`relative z-10 flex h-6.5 w-6.5 items-center justify-center transition-colors duration-200 sm:h-7.5 sm:w-7.5 ${
+                className={`relative z-10 flex h-7.5 w-7.5 items-center justify-center transition-colors duration-200 ${
                   theme === 'light' ? 'text-white' : 'text-[#93C5FD]'
                 }`}
               >
-                <Sun className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                <Sun className="h-3.5 w-3.5" />
               </span>
             </button>
 
@@ -201,7 +201,7 @@ export const Header: React.FC<HeaderProps> = ({
               href="#contact"
               onClick={(e) => handleNavClick(e, '#contact')}
               aria-current={activePage === 'contact' ? 'page' : undefined}
-              className={`btn-primary inline-flex min-h-11 h-11 items-center justify-center rounded-md px-2.5 text-xs font-semibold leading-none whitespace-nowrap shrink-0 md:h-10 md:min-h-0 md:rounded-lg md:px-5 md:text-[15px] sm:h-10 sm:rounded-lg sm:px-4 sm:text-sm ${
+              className={`btn-primary inline-flex h-10 items-center justify-center rounded-full px-5 py-0 text-sm !font-semibold leading-none !shadow-[inset_0_1px_0_rgba(255,255,255,0.22),inset_0_-1px_0_rgba(15,23,42,0.2)] whitespace-nowrap shrink-0 ${
                 activePage === 'contact'
                   ? 'ring-2 ring-[var(--accent-text)] ring-offset-2 ring-offset-[var(--canvas)]'
                   : ''
@@ -215,7 +215,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => setMobileOpen((prev) => !prev)}
               aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileOpen}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors md:hidden shrink-0"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors md:hidden shrink-0"
             >
               {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>

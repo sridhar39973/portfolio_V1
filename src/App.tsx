@@ -9,7 +9,6 @@ import {
   BadgeCheck,
   Briefcase,
   Check,
-  ChevronLeft,
   ChevronRight,
   Cloud,
   Copy,
@@ -208,20 +207,15 @@ export default function App() {
   // Mobile interactive UI state
   const [expandedExperience, setExpandedExperience] = useState<Record<string, boolean>>({});
   const projectFiltersRef = useRef<MobileMarqueeStripHandle>(null);
-  const filterTrackRef = useRef<HTMLDivElement>(null);
-  const filterThumbRef = useRef<HTMLDivElement>(null);
   const upBtnRef = useRef<HTMLAnchorElement>(null);
-  const [canScrollFiltersLeft, setCanScrollFiltersLeft] = useState(false);
   const [canScrollFiltersRight, setCanScrollFiltersRight] = useState(false);
 
   const handleFilterEdgeChange = ({
-    canLeft,
     canRight,
   }: {
     canLeft: boolean;
     canRight: boolean;
   }) => {
-    setCanScrollFiltersLeft(canLeft);
     setCanScrollFiltersRight(canRight);
   };
 
@@ -993,19 +987,6 @@ export default function App() {
               </div>
 
               <div className="relative w-full overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)] p-1.5 md:w-auto md:overflow-visible md:self-start lg:self-auto lg:-translate-y-0.5">
-                {canScrollFiltersLeft && (
-                  <button
-                    type="button"
-                    aria-label="Scroll filters left"
-                    onClick={() => {
-                      projectFiltersRef.current?.nudge(-180);
-                    }}
-                    className="absolute inset-x-auto top-1.5 bottom-3.5 left-0 z-10 flex w-8 items-center justify-start bg-gradient-to-r from-[var(--surface)] via-[var(--surface)]/95 to-transparent pl-1 text-[var(--accent-text)] md:hidden"
-                  >
-                    <ChevronLeft className="h-4 w-4 shrink-0" />
-                  </button>
-                )}
-
                 <MobileMarqueeStrip
                   ref={projectFiltersRef}
                   role="group"
@@ -1014,8 +995,6 @@ export default function App() {
                   speedPxPerSec={32}
                   pauseDurationMs={1000}
                   returnDurationMs={550}
-                  thumbRef={filterThumbRef}
-                  thumbTrackRef={filterTrackRef}
                   onEdgeChange={handleFilterEdgeChange}
                 >
                   {PROJECT_FILTERS.map((filter) => {
@@ -1043,30 +1022,20 @@ export default function App() {
                   })}
                 </MobileMarqueeStrip>
 
-                {/* Sleek horizontal scroll indicator track (phone only) */}
-                <div
-                  ref={filterTrackRef}
-                  aria-hidden="true"
-                  className="relative mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-[var(--surface-subtle)] md:hidden"
+                <button
+                  type="button"
+                  aria-label="Scroll filters right"
+                  aria-hidden={!canScrollFiltersRight}
+                  tabIndex={canScrollFiltersRight ? 0 : -1}
+                  onClick={() => {
+                    projectFiltersRef.current?.nudge(180);
+                  }}
+                  className={`absolute inset-x-auto top-1.5 bottom-1.5 right-0 z-10 flex w-10 items-center justify-end bg-gradient-to-l from-[var(--surface)] via-[var(--surface)]/90 to-transparent pr-1.5 text-[var(--accent-text)] transition-[opacity,transform] duration-300 ease-out md:hidden ${
+                    canScrollFiltersRight ? 'translate-x-0 opacity-100' : 'pointer-events-none translate-x-1 opacity-0'
+                  }`}
                 >
-                  <div
-                    ref={filterThumbRef}
-                    className="h-full w-2/3 rounded-full bg-[var(--accent-text)]/70 will-change-transform"
-                  />
-                </div>
-
-                {canScrollFiltersRight && (
-                  <button
-                    type="button"
-                    aria-label="Scroll filters right"
-                    onClick={() => {
-                      projectFiltersRef.current?.nudge(180);
-                    }}
-                    className="absolute inset-x-auto top-1.5 bottom-3.5 right-0 z-10 flex w-8 items-center justify-end bg-gradient-to-l from-[var(--surface)] via-[var(--surface)]/95 to-transparent pr-1 text-[var(--accent-text)] md:hidden"
-                  >
-                    <ChevronRight className="h-4 w-4 shrink-0" />
-                  </button>
-                )}
+                  <ChevronRight className="h-4 w-4 shrink-0" />
+                </button>
               </div>
             </div>
           </Reveal>
