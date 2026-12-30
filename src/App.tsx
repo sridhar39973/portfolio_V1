@@ -32,7 +32,7 @@ import { ProjectModal } from './components/ProjectModal';
 import { ProjectsShowcase } from './components/ProjectsShowcase';
 import { ResumeModal } from './components/ResumeModal';
 import { Reveal } from './components/Reveal';
-import { RoleTypewriter } from './components/RoleTypewriter';
+import { RoleTypewriter } from './components/RoleTypeWriter';
 import { DEFAULT_PORTFOLIO } from './data/defaultPortfolio';
 import { PortfolioData, ProjectCategory, ProjectItem } from './types/portfolio';
 
