@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { AppreciationShowcase } from './components/AppreciationShowcase';
 import { ArchitectureBlueprint } from './components/ArchitectureBlueprint';
+import { CountUpMetric } from './components/CountUpMetric';
 import { Header } from './components/Header';
 import {
   MobileMarqueeStrip,
@@ -778,13 +779,13 @@ export default function App() {
 
           {/* Full-width 4-Column Real Metrics Row (2x2 on phone; 1x4 untruncated on iPad; unchanged on laptop) */}
           <div className="animate-hero-enter animate-hero-delay-4 order-3 mt-1 grid grid-cols-2 gap-x-5 gap-y-4 overflow-visible border-t border-[var(--line)] pt-4 pb-1 md:grid-cols-4 md:gap-x-6 md:pt-5 lg:order-none lg:mt-0 lg:gap-x-10 lg:pb-0 lg:pt-5 xl:pt-6">
-            {portfolio.metrics.map((metric) => (
+            {portfolio.metrics.map((metric, idx) => (
               <div
                 key={metric.id}
                 className="min-w-0 overflow-visible transition-transform duration-200 hover:-translate-y-0.5"
               >
                 <p className="font-mono text-2xl font-medium leading-none tabular-nums text-[var(--ink)] md:text-[1.75rem] xl:text-[2rem]">
-                  {metric.value}
+                  <CountUpMetric value={metric.value} durationMs={1100} staggerMs={idx * 65} />
                 </p>
                 <p className="mt-1.5 text-sm font-semibold leading-tight text-[var(--ink)] lg:truncate xl:mt-2 xl:text-[15px]">
                   {metric.label}
