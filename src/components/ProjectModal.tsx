@@ -4,18 +4,58 @@ import { ProjectItem } from '../types/portfolio';
 
 interface ProjectModalProps {
   project: ProjectItem | null;
+  projects?: ProjectItem[];
+  onSelectProject?: (project: ProjectItem) => void;
   onClose: () => void;
 }
 
-export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) => {
+export const ProjectModal: React.FC<ProjectModalProps> = ({
+  project,
+  projects = [],
+  onSelectProject,
+  onClose,
+}) => {
   const sheetRef = useRef<HTMLDivElement>(null);
   const dragStartYRef = useRef<number | null>(null);
   const dragDeltaYRef = useRef<number>(0);
 
+  const currentIndex = project ? projects.findIndex((item) => item.id === project.id) : -1;
+  const hasNav = Boolean(onSelectProject && projects.length > 1 && currentIndex !== -1);
+  const prevProject = hasNav
+    ? projects[(currentIndex - 1 + projects.length) % projects.length]
+    : null;
+  const nextProject = hasNav ? projects[(currentIndex + 1) % projects.length] : null;
+  const counterLabel = hasNav
+    ? `${String(currentIndex + 1).padStart(2, '0')} / ${String(projects.length).padStart(2, '0')}`
+    : null;
+
+  const handleGoPrev = () => {
+    if (prevProject && onSelectProject) onSelectProject(prevProject);
+  };
+
+  const handleGoNext = () => {
+    if (nextProject && onSelectProject) onSelectProject(nextProject);
+  };
+
+  useEffect(() => {
+    if (!project) return;
+    if (sheetRef.current) {
+      sheetRef.current.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [project?.id]);
+
   useEffect(() => {
     if (!project) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        onClose();
+      } else if (event.key === 'ArrowLeft' && prevProject && onSelectProject) {
+        event.preventDefault();
+        onSelectProject(prevProject);
+      } else if (event.key === 'ArrowRight' && nextProject && onSelectProject) {
+        event.preventDefault();
+        onSelectProject(nextProject);
+      }
     };
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -24,7 +64,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) 
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [project, onClose]);
+  }, [project, prevProject, nextProject, onSelectProject, onClose]);
 
   const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
     if (window.innerWidth >= 768) return;
@@ -104,9 +144,14 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) 
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
-          <span className="font-display text-sm font-semibold tracking-tight text-[var(--ink)]">
-            Case study
-          </span>
+          <div className="flex items-center gap-2 font-display text-sm font-semibold tracking-tight text-[var(--ink)]">
+            <span>Case study</span>
+            {counterLabel && (
+              <span className="font-mono text-[11px] font-medium tabular-nums text-[var(--ink-muted)]">
+                {counterLabel}
+              </span>
+            )}
+          </div>
           <button
             type="button"
             onClick={onClose}
@@ -117,12 +162,20 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) 
           </button>
         </div>
 
-        {/* Desktop & iPad sticky header (>=768px — unchanged) */}
+        {/* Desktop & iPad sticky header (>=768px) */}
         <div className="sticky top-0 z-20 hidden items-center justify-between gap-4 border-b border-[var(--line)] bg-[var(--surface)]/95 px-6 py-4 backdrop-blur-md md:flex">
           <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]">
             <span>{project.category}</span>
             <span aria-hidden="true">·</span>
             <span className="font-mono tabular-nums shrink-0">{project.year}</span>
+            {counterLabel && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono tabular-nums text-[var(--accent-text)] shrink-0">
+                  {counterLabel}
+                </span>
+              </>
+            )}
           </div>
           <button
             type="button"
@@ -135,7 +188,10 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) 
         </div>
 
         {/* Phone full-screen case study body (<768px) */}
-        <div className="space-y-6 px-5 pt-5 pb-[max(2rem,env(safe-area-inset-bottom))] md:hidden">
+        <div
+          key={`mobile-${project.id}`}
+          className="animate-panel-fade space-y-6 px-5 pt-5 pb-6 md:hidden"
+        >
           {/* 1. Title + year + category */}
           <div className="max-w-[70ch]">
             <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-text)]">
@@ -245,8 +301,33 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) 
           </div>
         </div>
 
-        {/* Desktop & iPad body (>=768px — unchanged) */}
-        <div className="hidden space-y-8 p-6 md:block md:p-8">
+        {/* Phone sticky prev/next footer (<768px) */}
+        {hasNav && (
+          <div className="sticky bottom-0 z-20 flex items-center justify-between gap-3 border-t border-[var(--line)] bg-[var(--surface)]/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden">
+            <button
+              type="button"
+              onClick={handleGoPrev}
+              className="btn-secondary inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium whitespace-nowrap"
+            >
+              <ArrowLeft className="h-4 w-4 shrink-0" />
+              <span>Previous</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleGoNext}
+              className="btn-secondary inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium whitespace-nowrap"
+            >
+              <span>Next</span>
+              <ArrowRight className="h-4 w-4 shrink-0" />
+            </button>
+          </div>
+        )}
+
+        {/* Desktop & iPad body (>=768px) */}
+        <div
+          key={`desktop-${project.id}`}
+          className="animate-panel-fade hidden space-y-8 p-6 md:block md:p-8"
+        >
           <div>
             <h2
               id="project-modal-title"
@@ -311,14 +392,38 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) 
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--line)] pt-5 text-xs text-[var(--ink-muted)]">
-            <p>{project.stack.join(' · ')}</p>
-            <button
-              type="button"
-              onClick={onClose}
-              className="btn-secondary rounded-lg px-4 py-2 text-xs font-medium whitespace-nowrap shrink-0"
-            >
-              Close
-            </button>
+            <p className="min-w-0">{project.stack.join(' · ')}</p>
+            <div className="flex items-center gap-2 shrink-0">
+              {hasNav && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleGoPrev}
+                    aria-label={prevProject ? `Previous project: ${prevProject.title}` : 'Previous project'}
+                    className="btn-secondary inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium whitespace-nowrap"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+                    <span>Prev</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleGoNext}
+                    aria-label={nextProject ? `Next project: ${nextProject.title}` : 'Next project'}
+                    className="btn-secondary inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium whitespace-nowrap"
+                  >
+                    <span>Next</span>
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                className="btn-secondary h-9 rounded-lg px-4 text-xs font-medium whitespace-nowrap shrink-0"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       </div>

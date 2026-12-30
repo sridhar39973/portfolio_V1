@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Download, Plus, RotateCcw, Trash2, Upload, X } from 'lucide-react';
+import { Plus, RotateCcw, Save, Trash2, X } from 'lucide-react';
 import { PortfolioData } from '../types/portfolio';
 
 interface EditorDrawerProps {
   open: boolean;
   data: PortfolioData;
-  onClose: () => void;
-  onSave: (nextData: PortfolioData) => void;
+  onSave: (updated: PortfolioData) => void;
   onReset: () => void;
+  onClose: () => void;
 }
 
 type EditorTab = 'profile' | 'experience' | 'appreciation' | 'certifications';
@@ -15,18 +15,16 @@ type EditorTab = 'profile' | 'experience' | 'appreciation' | 'certifications';
 export const EditorDrawer: React.FC<EditorDrawerProps> = ({
   open,
   data,
-  onClose,
   onSave,
   onReset,
+  onClose,
 }) => {
-  const [draft, setDraft] = useState<PortfolioData>(data);
   const [tab, setTab] = useState<EditorTab>('profile');
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [draft, setDraft] = useState<PortfolioData>(data);
 
   useEffect(() => {
     if (open) {
       setDraft(data);
-      setStatusMessage(null);
     }
   }, [open, data]);
 
@@ -35,8 +33,13 @@ export const EditorDrawer: React.FC<EditorDrawerProps> = ({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
     };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -56,211 +59,226 @@ export const EditorDrawer: React.FC<EditorDrawerProps> = ({
 
   const handleSave = () => {
     onSave(draft);
-    setStatusMessage('Saved changes to your browser.');
+    onClose();
   };
 
-  const handleExport = () => {
-    const blob = new Blob([JSON.stringify(draft, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${draft.profile.name.toLowerCase().replace(/\s+/g, '-')}-portfolio.json`;
-    link.click();
-    URL.revokeObjectURL(url);
-    setStatusMessage('Exported portfolio JSON backup.');
-  };
-
-  const handleImport = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result)) as PortfolioData;
-        if (parsed && parsed.profile && Array.isArray(parsed.projects)) {
-          setDraft(parsed);
-          onSave(parsed);
-          setStatusMessage('Imported portfolio JSON successfully.');
-        } else {
-          setStatusMessage('That file does not match the portfolio format.');
-        }
-      } catch {
-        setStatusMessage('Could not parse JSON file.');
-      }
-    };
-    reader.readAsText(file);
-    event.target.value = '';
+  const handleReset = () => {
+    onReset();
+    onClose();
   };
 
   const inputClass =
     'w-full rounded-md border border-[var(--line-strong)] bg-[var(--canvas)] px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--accent)] focus:outline-none';
-  const labelClass = 'block text-xs font-medium text-[var(--ink-secondary)] mb-1.5';
+
+  const labelClass = 'mb-1 block text-xs font-medium text-[var(--ink-muted)]';
+
+  const tabs: { id: EditorTab; label: string }[] = [
+    { id: 'profile', label: 'Profile' },
+    { id: 'experience', label: 'Experience' },
+    { id: 'appreciation', label: 'Appreciation' },
+    { id: 'certifications', label: 'Certifications' },
+  ];
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Customize portfolio content"
+      aria-labelledby="editor-drawer-title"
       className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="flex h-full w-full max-w-xl flex-col border-l border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]"
-        onClick={(event) => event.stopPropagation()}
+        className="flex h-full w-full max-w-xl flex-col border-l border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-4 border-b border-[var(--line)] px-6 py-4">
+        {/* Header */}
+        <div className="flex items-center justify-between gap-4 border-b border-[var(--line)] px-5 py-4">
           <div>
-            <h2 className="font-display text-lg font-semibold text-[var(--ink)]">
-              Customize Portfolio
+            <h2
+              id="editor-drawer-title"
+              className="font-display text-base font-semibold text-[var(--ink)]"
+            >
+              Edit Portfolio
             </h2>
             <p className="text-xs text-[var(--ink-muted)]">
-              Add your new company, certificate links, or updates without editing code.
+              Changes save to your browser via the handler passed to onSave.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close portfolio editor"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-md text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors shrink-0"
+            aria-label="Close editor"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="flex items-center gap-1 border-b border-[var(--line)] px-6 py-3 overflow-x-auto">
-          {(
-            [
-              { id: 'profile', label: 'Profile' },
-              { id: 'experience', label: 'Experience' },
-              { id: 'appreciation', label: 'Appreciation' },
-              { id: 'certifications', label: 'Certifications' },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                tab === item.id
-                  ? 'bg-[var(--accent)] text-white'
-                  : 'text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+        {/* Tabs */}
+        <div className="flex gap-1 overflow-x-auto border-b border-[var(--line)] px-5 pt-2">
+          {tabs.map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`border-b-2 px-3 py-2.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                  active
+                    ? 'border-[var(--accent)] text-[var(--accent-text)]'
+                    : 'border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-6 space-y-5">
+        {/* Scrollable Content */}
+        <div className="flex-1 overflow-y-auto px-5 py-5">
           {tab === 'profile' && (
-            <>
-              <div>
-                <label className={labelClass} htmlFor="edit-name">
-                  Display Name
-                </label>
-                <input
-                  id="edit-name"
-                  className={inputClass}
-                  value={draft.profile.name}
-                  onChange={(e) => updateProfile('name', e.target.value)}
-                />
-              </div>
-              <div>
-                <label className={labelClass} htmlFor="edit-role">
-                  Role Line
-                </label>
-                <input
-                  id="edit-role"
-                  className={inputClass}
-                  value={draft.profile.roleLine}
-                  onChange={(e) => updateProfile('roleLine', e.target.value)}
-                />
-              </div>
-              <div>
-                <label className={labelClass} htmlFor="edit-headline">
-                  Hero Headline
-                </label>
-                <input
-                  id="edit-headline"
-                  className={inputClass}
-                  value={draft.profile.heroHeadline}
-                  onChange={(e) => updateProfile('heroHeadline', e.target.value)}
-                />
-              </div>
-              <div>
-                <label className={labelClass} htmlFor="edit-lead">
-                  Hero Summary
-                </label>
-                <textarea
-                  id="edit-lead"
-                  rows={3}
-                  className={inputClass}
-                  value={draft.profile.heroLead}
-                  onChange={(e) => updateProfile('heroLead', e.target.value)}
-                />
-              </div>
+            <div className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className={labelClass} htmlFor="edit-email">
-                    Email Address
+                  <label className={labelClass} htmlFor="ed-name">
+                    Name
                   </label>
                   <input
-                    id="edit-email"
+                    id="ed-name"
+                    className={inputClass}
+                    value={draft.profile.name}
+                    onChange={(e) => updateProfile('name', e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass} htmlFor="ed-email">
+                    Email
+                  </label>
+                  <input
+                    id="ed-email"
                     type="email"
                     className={inputClass}
                     value={draft.profile.email}
                     onChange={(e) => updateProfile('email', e.target.value)}
                   />
                 </div>
-                <div>
-                  <label className={labelClass} htmlFor="edit-location">
-                    Location
-                  </label>
-                  <input
-                    id="edit-location"
-                    className={inputClass}
-                    value={draft.profile.location}
-                    onChange={(e) => updateProfile('location', e.target.value)}
-                  />
-                </div>
               </div>
+
+              <div>
+                <label className={labelClass} htmlFor="ed-role">
+                  Role Line
+                </label>
+                <input
+                  id="ed-role"
+                  className={inputClass}
+                  value={draft.profile.roleLine}
+                  onChange={(e) => updateProfile('roleLine', e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label className={labelClass} htmlFor="ed-headline">
+                  Hero Headline
+                </label>
+                <input
+                  id="ed-headline"
+                  className={inputClass}
+                  value={draft.profile.heroHeadline}
+                  onChange={(e) => updateProfile('heroHeadline', e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label className={labelClass} htmlFor="ed-lead">
+                  Hero Lead
+                </label>
+                <textarea
+                  id="ed-lead"
+                  rows={3}
+                  className={inputClass}
+                  value={draft.profile.heroLead}
+                  onChange={(e) => updateProfile('heroLead', e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label className={labelClass} htmlFor="ed-location">
+                  Location / Status
+                </label>
+                <input
+                  id="ed-location"
+                  className={inputClass}
+                  value={draft.profile.location}
+                  onChange={(e) => updateProfile('location', e.target.value)}
+                />
+              </div>
+
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className={labelClass} htmlFor="edit-linkedin">
+                  <label className={labelClass} htmlFor="ed-linkedin">
                     LinkedIn URL
                   </label>
                   <input
-                    id="edit-linkedin"
+                    id="ed-linkedin"
                     className={inputClass}
+                    placeholder="https://linkedin.com/in/..."
                     value={draft.profile.linkedinUrl}
                     onChange={(e) => updateProfile('linkedinUrl', e.target.value)}
                   />
                 </div>
                 <div>
-                  <label className={labelClass} htmlFor="edit-github">
+                  <label className={labelClass} htmlFor="ed-github">
                     GitHub URL
                   </label>
                   <input
-                    id="edit-github"
+                    id="ed-github"
                     className={inputClass}
+                    placeholder="https://github.com/..."
                     value={draft.profile.githubUrl}
                     onChange={(e) => updateProfile('githubUrl', e.target.value)}
                   />
                 </div>
               </div>
+
               <div>
-                <label className={labelClass} htmlFor="edit-resume">
-                  Resume URL (PDF / Google Drive link)
+                <label className={labelClass} htmlFor="ed-resume">
+                  Resume URL (Google Drive / PDF)
                 </label>
                 <input
-                  id="edit-resume"
+                  id="ed-resume"
                   className={inputClass}
                   placeholder="https://drive.google.com/..."
                   value={draft.profile.resumeUrl}
                   onChange={(e) => updateProfile('resumeUrl', e.target.value)}
                 />
               </div>
-            </>
+
+              <div>
+                <label className={labelClass} htmlFor="ed-about-heading">
+                  About Heading
+                </label>
+                <input
+                  id="ed-about-heading"
+                  className={inputClass}
+                  value={draft.profile.aboutHeading}
+                  onChange={(e) => updateProfile('aboutHeading', e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label className={labelClass} htmlFor="ed-availability">
+                  Availability Note
+                </label>
+                <textarea
+                  id="ed-availability"
+                  rows={2}
+                  className={inputClass}
+                  value={draft.profile.availabilityNote}
+                  onChange={(e) => updateProfile('availabilityNote', e.target.value)}
+                />
+              </div>
+            </div>
           )}
 
           {tab === 'experience' && (
@@ -272,7 +290,7 @@ export const EditorDrawer: React.FC<EditorDrawerProps> = ({
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-[var(--accent-text)]">
-                      Role 0{index + 1}
+                      Experience 0{index + 1}
                     </span>
                     <button
                       type="button"
@@ -282,7 +300,7 @@ export const EditorDrawer: React.FC<EditorDrawerProps> = ({
                           experience: prev.experience.filter((item) => item.id !== exp.id),
                         }))
                       }
-                      className="inline-flex items-center gap-1 text-xs text-[var(--ink-muted)] hover:text-red-500 transition-colors"
+                      className="inline-flex items-center gap-1 text-xs text-[var(--ink-muted)] transition-colors hover:text-red-500"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       Remove
@@ -329,6 +347,19 @@ export const EditorDrawer: React.FC<EditorDrawerProps> = ({
                       }
                     />
                   </div>
+                  <input
+                    className={inputClass}
+                    placeholder="Location"
+                    value={exp.location}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        experience: prev.experience.map((item) =>
+                          item.id === exp.id ? { ...item, location: e.target.value } : item
+                        ),
+                      }))
+                    }
+                  />
                   <textarea
                     rows={2}
                     className={inputClass}
@@ -343,6 +374,47 @@ export const EditorDrawer: React.FC<EditorDrawerProps> = ({
                       }))
                     }
                   />
+                  <div>
+                    <label className={labelClass}>Highlights (one per line)</label>
+                    <textarea
+                      rows={4}
+                      className={inputClass}
+                      value={exp.highlights.join('\n')}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          experience: prev.experience.map((item) =>
+                            item.id === exp.id
+                              ? { ...item, highlights: e.target.value.split('\n') }
+                              : item
+                          ),
+                        }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Tech Stack (comma separated)</label>
+                    <input
+                      className={inputClass}
+                      value={exp.stack.join(', ')}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          experience: prev.experience.map((item) =>
+                            item.id === exp.id
+                              ? {
+                                  ...item,
+                                  stack: e.target.value
+                                    .split(',')
+                                    .map((s) => s.trim())
+                                    .filter(Boolean),
+                                }
+                              : item
+                          ),
+                        }))
+                      }
+                    />
+                  </div>
                 </div>
               ))}
               <button
@@ -351,24 +423,24 @@ export const EditorDrawer: React.FC<EditorDrawerProps> = ({
                   setDraft((prev) => ({
                     ...prev,
                     experience: [
+                      ...prev.experience,
                       {
                         id: `exp-${Date.now()}`,
-                        role: 'Backend Developer',
-                        company: 'New Company',
+                        role: 'New Role',
+                        company: 'Company Name',
                         period: 'Present',
-                        location: 'India',
-                        summary: 'Describe your role and backend architecture work here.',
-                        highlights: ['Add key contributions here.'],
-                        stack: ['Node.js', 'AWS', 'SQL'],
+                        location: '',
+                        summary: '',
+                        highlights: [],
+                        stack: [],
                       },
-                      ...prev.experience,
                     ],
                   }))
                 }
-                className="inline-flex items-center gap-2 rounded-md border border-[var(--line-strong)] px-3.5 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors"
+                className="inline-flex items-center gap-2 rounded-md border border-[var(--line-strong)] px-3.5 py-2 text-xs font-medium text-[var(--ink)] transition-colors hover:bg-[var(--surface-subtle)]"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Add Current Role
+                Add Experience
               </button>
             </div>
           )}
@@ -392,7 +464,7 @@ export const EditorDrawer: React.FC<EditorDrawerProps> = ({
                           appreciations: prev.appreciations.filter((item) => item.id !== app.id),
                         }))
                       }
-                      className="inline-flex items-center gap-1 text-xs text-[var(--ink-muted)] hover:text-red-500 transition-colors"
+                      className="inline-flex items-center gap-1 text-xs text-[var(--ink-muted)] transition-colors hover:text-red-500"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       Remove
@@ -424,6 +496,19 @@ export const EditorDrawer: React.FC<EditorDrawerProps> = ({
                       }))
                     }
                   />
+                  <input
+                    className={inputClass}
+                    placeholder="Context"
+                    value={app.context}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        appreciations: prev.appreciations.map((item) =>
+                          item.id === app.id ? { ...item, context: e.target.value } : item
+                        ),
+                      }))
+                    }
+                  />
                   <textarea
                     rows={3}
                     className={inputClass}
@@ -449,15 +534,15 @@ export const EditorDrawer: React.FC<EditorDrawerProps> = ({
                       ...prev.appreciations,
                       {
                         id: `app-${Date.now()}`,
-                        title: 'New Recognition',
-                        recognizedBy: 'Recognized by Manager',
-                        quote: 'Describe the project or incident impact here.',
-                        context: 'Team Feedback',
+                        title: 'New Appreciation',
+                        recognizedBy: '',
+                        quote: '',
+                        context: '',
                       },
                     ],
                   }))
                 }
-                className="inline-flex items-center gap-2 rounded-md border border-[var(--line-strong)] px-3.5 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors"
+                className="inline-flex items-center gap-2 rounded-md border border-[var(--line-strong)] px-3.5 py-2 text-xs font-medium text-[var(--ink)] transition-colors hover:bg-[var(--surface-subtle)]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add Appreciation
@@ -484,7 +569,7 @@ export const EditorDrawer: React.FC<EditorDrawerProps> = ({
                           certifications: prev.certifications.filter((item) => item.id !== cert.id),
                         }))
                       }
-                      className="inline-flex items-center gap-1 text-xs text-[var(--ink-muted)] hover:text-red-500 transition-colors"
+                      className="inline-flex items-center gap-1 text-xs text-[var(--ink-muted)] transition-colors hover:text-red-500"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       Remove
@@ -499,6 +584,19 @@ export const EditorDrawer: React.FC<EditorDrawerProps> = ({
                         ...prev,
                         certifications: prev.certifications.map((item) =>
                           item.id === cert.id ? { ...item, title: e.target.value } : item
+                        ),
+                      }))
+                    }
+                  />
+                  <input
+                    className={inputClass}
+                    placeholder="Issuer"
+                    value={cert.issuer}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        certifications: prev.certifications.map((item) =>
+                          item.id === cert.id ? { ...item, issuer: e.target.value } : item
                         ),
                       }))
                     }
@@ -534,7 +632,7 @@ export const EditorDrawer: React.FC<EditorDrawerProps> = ({
                     ],
                   }))
                 }
-                className="inline-flex items-center gap-2 rounded-md border border-[var(--line-strong)] px-3.5 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors"
+                className="inline-flex items-center gap-2 rounded-md border border-[var(--line-strong)] px-3.5 py-2 text-xs font-medium text-[var(--ink)] transition-colors hover:bg-[var(--surface-subtle)]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add Certification
@@ -543,49 +641,30 @@ export const EditorDrawer: React.FC<EditorDrawerProps> = ({
           )}
         </div>
 
-        <div className="border-t border-[var(--line)] bg-[var(--canvas)] px-6 py-4 space-y-3">
-          {statusMessage && (
-            <p className="text-xs text-[var(--accent-text)]" role="status">
-              {statusMessage}
-            </p>
-          )}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleExport}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--line-strong)] px-3 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Export JSON
-              </button>
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--line-strong)] px-3 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors">
-                <Upload className="h-3.5 w-3.5" />
-                Import
-                <input
-                  type="file"
-                  accept="application/json"
-                  className="sr-only"
-                  onChange={handleImport}
-                />
-              </label>
-              <button
-                type="button"
-                onClick={() => {
-                  onReset();
-                  setStatusMessage('Reset to default template.');
-                }}
-                className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Reset
-              </button>
-            </div>
+        {/* Footer */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] bg-[var(--surface)] px-5 py-3.5">
+          <button
+            type="button"
+            onClick={handleReset}
+            className="inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium text-[var(--ink-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Reset Defaults
+          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="btn-secondary rounded-lg px-4 py-2 text-xs font-medium"
+            >
+              Cancel
+            </button>
             <button
               type="button"
               onClick={handleSave}
-              className="btn-primary rounded-lg px-4 py-2 text-xs font-medium whitespace-nowrap shrink-0"
+              className="btn-primary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold text-white"
             >
+              <Save className="h-3.5 w-3.5" />
               Save Changes
             </button>
           </div>

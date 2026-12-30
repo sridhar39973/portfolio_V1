@@ -32,6 +32,7 @@ import { ProjectModal } from './components/ProjectModal';
 import { ProjectsShowcase } from './components/ProjectsShowcase';
 import { ResumeModal } from './components/ResumeModal';
 import { Reveal } from './components/Reveal';
+import { RoleTypewriter } from './components/RoleTypewriter';
 import { DEFAULT_PORTFOLIO } from './data/defaultPortfolio';
 import { PortfolioData, ProjectCategory, ProjectItem } from './types/portfolio';
 
@@ -119,7 +120,6 @@ const ResumeBadgeIcon: React.FC<{ className?: string }> = ({ className = 'h-[18p
   </svg>
 );
 
-const STORAGE_KEY = 'sridhar_portfolio_data_v5';
 const THEME_STORAGE_KEY = 'sridhar_theme_v1';
 
 const PROJECT_FILTERS: ProjectCategory[] = [
@@ -139,33 +139,30 @@ const SECTION_IDS = [
   'education',
 ] as const;
 
-function loadSavedPortfolio(): PortfolioData {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_PORTFOLIO;
-    const parsed = JSON.parse(raw) as PortfolioData;
-    if (
-      parsed?.profile?.name &&
-      Array.isArray(parsed.projects) &&
-      Array.isArray(parsed.certifications) &&
-      Array.isArray(parsed.pipelineStages)
-    ) {
-      return {
-        ...parsed,
-        experience: Array.isArray(parsed.experience)
-          ? parsed.experience.filter(
-              (exp) =>
-                !(
-                  exp.id === 'exp-current' &&
-                  exp.company === 'Current Company (Update in Editor)'
-                )
-            )
-          : DEFAULT_PORTFOLIO.experience,
-      };
+async function copyTextWithFallback(text: string): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to legacy textarea copy
     }
-    return DEFAULT_PORTFOLIO;
+  }
+  if (typeof document === 'undefined') return false;
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    textarea.style.pointerEvents = 'none';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return ok;
   } catch {
-    return DEFAULT_PORTFOLIO;
+    return false;
   }
 }
 
@@ -180,7 +177,7 @@ function getInitialTheme(): 'dark' | 'light' {
 }
 
 export default function App() {
-  const [portfolio] = useState<PortfolioData>(loadSavedPortfolio);
+  const portfolio: PortfolioData = DEFAULT_PORTFOLIO;
   const [theme, setTheme] = useState<'dark' | 'light'>(getInitialTheme);
   const [activeFilter, setActiveFilter] = useState<ProjectCategory>('All');
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
@@ -439,23 +436,19 @@ export default function App() {
   }, [portfolio.projects, activeFilter]);
 
   const handleCopyEmail = async () => {
-    try {
-      await navigator.clipboard.writeText(portfolio.profile.email);
-      setCopiedEmail(true);
+    const ok = await copyTextWithFallback(portfolio.profile.email);
+    setCopiedEmail(ok);
+    if (ok) {
       window.setTimeout(() => setCopiedEmail(false), 2000);
-    } catch {
-      setCopiedEmail(false);
     }
   };
 
   const handleCopyDraft = async () => {
     if (!lastDraft) return;
-    try {
-      await navigator.clipboard.writeText(lastDraft.plainText);
-      setCopiedDraft(true);
+    const ok = await copyTextWithFallback(lastDraft.plainText);
+    setCopiedDraft(ok);
+    if (ok) {
       window.setTimeout(() => setCopiedDraft(false), 2200);
-    } catch {
-      setCopiedDraft(false);
     }
   };
 
@@ -582,29 +575,11 @@ export default function App() {
         <>
         {/* Hero Section: Mobile executive priority; desktop 1024px+ exact single-screen fit */}
         <section id="hero" className="page-section page-section-hero flex flex-col gap-4 py-7 sm:py-9 lg:justify-evenly lg:gap-0 lg:py-0">
-          <p className="animate-hero-enter order-1 w-full text-left text-[12.5px] font-semibold leading-snug text-[var(--accent-text)] sm:text-base md:text-lg lg:order-none lg:py-0 lg:text-[1.08rem] xl:text-[1.15rem] lg:whitespace-nowrap">
-            {(() => {
-              const parts = portfolio.profile.roleLine.split(' · ');
-              if (parts.length < 3) return portfolio.profile.roleLine;
-              const secondLine = parts.slice(2).join(' · ');
-              return (
-                <>
-                  <span>{parts.slice(0, 2).join(' · ')}</span>
-                  <span className="hidden lg:inline"> · </span>
-                  <span className="block lg:inline">
-                    {secondLine.split(/(AI-\S+)/).map((chunk, i) =>
-                      chunk.startsWith('AI-') ? (
-                        <span key={i} className="whitespace-nowrap">
-                          {chunk}
-                        </span>
-                      ) : (
-                        chunk
-                      )
-                    )}
-                  </span>
-                </>
-              );
-            })()}
+          <p
+            aria-label={portfolio.profile.roleLine}
+            className="animate-hero-enter order-1 w-full text-left text-[12.5px] font-semibold leading-snug text-[var(--accent-text)] sm:text-base md:text-lg lg:order-none lg:py-0 lg:text-[1.08rem] xl:text-[1.15rem] lg:whitespace-nowrap"
+          >
+            <RoleTypewriter roleLine={portfolio.profile.roleLine} />
           </p>
 
           <div className="contents lg:grid lg:grid-cols-12 lg:items-stretch lg:gap-10 xl:gap-12">
@@ -2102,7 +2077,12 @@ export default function App() {
         </a>
       )}
 
-      <ProjectModal project={selectedProject} onClose={handleCloseProjectModal} />
+      <ProjectModal
+        project={selectedProject}
+        projects={filteredProjects.length > 1 ? filteredProjects : portfolio.projects}
+        onSelectProject={setSelectedProject}
+        onClose={handleCloseProjectModal}
+      />
       <ResumeModal open={resumeOpen} data={portfolio} onClose={() => setResumeOpen(false)} />
     </div>
   );

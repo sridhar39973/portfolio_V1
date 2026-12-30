@@ -272,6 +272,19 @@
   animation: stageProgress 5s linear forwards;
 }
 
+@keyframes roleCaretBlink {
+  0%, 49.99% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+.animate-role-caret {
+  animation: roleCaretBlink 1060ms step-end infinite;
+}
+
 @keyframes panelFadeIn {
   0% {
     opacity: 0;
