@@ -35,7 +35,7 @@ import { Reveal } from './components/Reveal';
 import { RoleTypewriter } from './components/RoleTypeWriter';
 import { DEFAULT_PORTFOLIO } from './data/defaultPortfolio';
 import { PortfolioData, ProjectCategory, ProjectItem } from './types/portfolio';
-
+// app started
 const LinkedInIcon: React.FC<{ className?: string }> = ({ className = 'h-[18px] w-[18px]' }) => (
   <svg
     viewBox="0 0 24 24"
